@@ -1,4 +1,4 @@
-site_name: fhir-validation-service-pyclient
+site_name: FHIR Validation Service pyclient
 site_description: Typed Python SDK (sync + async) for the FHIR Validation Service
 site_url: https://nazrul.dk/fhir-validation-service-pyclient/
 repo_url: https://github.com/nazrulworld/fhir-validation-service-pyclient
