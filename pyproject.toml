@@ -3,14 +3,14 @@ requires = ["hatchling>=1.27", "hatch-vcs>=0.4"]
 build-backend = "hatchling.build"
 
 [project]
-name = "fvs_client"
+name = "fhir-validation-service-pyclient"
 dynamic = ["version"]
 description = "Typed Python SDK (sync + async) for the FHIR Validation Service HTTP API."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
-authors = [{ name = "fvs_client contributors" }]
+authors = [{ name = "fhir-validation-service-pyclient contributors" }]
 keywords = ["fhir", "hl7", "validation", "healthcare", "sdk", "httpx", "async"]
 classifiers = [
     "Development Status :: 3 - Alpha",

@@ -68,8 +68,8 @@ def check_sdist(path: Path) -> list[str]:
 
 def main(argv: list[str]) -> int:
     dist = Path(argv[1] if len(argv) > 1 else "dist")
-    wheels = sorted(dist.glob("fvs_client-*.whl"))
-    sdists = sorted(dist.glob("fvs_client-*.tar.gz"))
+    wheels = sorted(dist.glob("fhir_validation_service_pyclient-*.whl"))
+    sdists = sorted(dist.glob("fhir_validation_service_pyclient-*.tar.gz"))
     problems: list[str] = []
     if len(wheels) != 1:
         problems.append(f"expected exactly one wheel in {dist}, found {[w.name for w in wheels]}")

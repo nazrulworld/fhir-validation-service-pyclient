@@ -1,4 +1,4 @@
-# fvs_client
+# fhir validation service python client
 
 Typed Python SDK, sync and async, for the
 [FHIR Validation Service](https://github.com/nazrulworld/fhir-validation-service) (FVS).
