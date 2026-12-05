@@ -30,7 +30,7 @@ jobs:
       - run: uv run --no-project python scripts/check_dist.py dist/
       - name: Tag matches the built version
         run: |
-          test -f "dist/fvs_client-${GITHUB_REF_NAME#v}-py3-none-any.whl" \
+          test -f "dist/fhir_validation_service_pyclient-${GITHUB_REF_NAME#v}-py3-none-any.whl" \
             || { echo "tag ${GITHUB_REF_NAME} does not match the built version"; ls dist; exit 1; }
       - uses: actions/upload-artifact@v7
         with:
@@ -67,7 +67,7 @@ jobs:
           for i in 1 2 3 4 5 6; do
             uv pip install --python /tmp/smoke \
               --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ \
-              --index-strategy unsafe-best-match "fvs_client==${VERSION}" && break
+              --index-strategy unsafe-best-match "fhir-validation-service-pyclient==${VERSION}" && break
             sleep 20
           done
           /tmp/smoke/bin/python -c "import fvs_client, sys; assert fvs_client.__version__ == sys.argv[1]" "$VERSION"
