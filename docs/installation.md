@@ -1,12 +1,12 @@
 # Installation
 
 ```bash
-pip install fvs_client
+pip install fhir-validation-service-pyclient
 # or
-uv add fvs_client
+uv add fhir-validation-service-pyclient
 ```
 
-`fvs_client` needs Python 3.11 or newer. It depends only on
+`fhir-validation-service-pyclient` needs Python 3.11 or newer. It depends only on
 [`httpx`](https://www.python-httpx.org/) and [`anyio`](https://anyio.readthedocs.io/).
 
 ## Configuration

@@ -2,13 +2,17 @@
 
 ## 1. Run a FHIR Validation Service
 
-See the service's [Installation Guide](https://github.com/nazrulworld/fhir-validation-service/wiki/Installation-Guide).
+See the service's [Installation Guide](https://nazrul.dk/fhir-validation-service/wiki/Installation-Guide).
 For a local service:
 
 ```bash
-git clone --depth 1 --branch v1.0.0 https://github.com/nazrulworld/fhir-validation-service.git
-cd fhir-validation-service && cp .env.example .env   # set the passwords and API keys
-FV_TAG=1.0.0 docker compose up -d --wait
+mkdir fhir-validation && cd fhir-validation
+wget https://github.com/nazrulworld/fhir-validation-service/releases/download/v1.0.0/compose.yaml -O compose.yaml
+wget https://github.com/nazrulworld/fhir-validation-service/releases/download/v1.0.0/default.env.example -O .env
+# change database password
+gedit .env
+# set the passwords and API keys
+docker compose up -d --wait
 ```
 
 ## 2. Validate a resource
