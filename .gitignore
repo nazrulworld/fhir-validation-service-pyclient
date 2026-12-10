@@ -36,3 +36,8 @@ src/fvs_client/_version.py
 Thumbs.db
 *.swp
 *.tmp
+
+# Local tooling / spec artifacts (not tracked)
+.claude/
+.specify/
+specs/
