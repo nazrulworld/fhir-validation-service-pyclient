@@ -65,6 +65,20 @@ CASES: list[tuple[str, str, str, str, Callable[[Client], Any]]] = [
         ),
     ),
     (
+        "validatorApiGetContexts",
+        "GET",
+        "/R4/validator",
+        "admin/context_set.json",
+        lambda c: c.contexts.get("R4"),
+    ),
+    (
+        "validatorApiGetContexts (inactive version)",
+        "GET",
+        "/R5/validator",
+        "admin/context_set_inactive.json",
+        lambda c: c.contexts.get("R5"),
+    ),
+    (
         "igPackageApiUploadIg",
         "POST",
         "/igs/upload",

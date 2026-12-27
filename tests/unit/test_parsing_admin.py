@@ -9,6 +9,8 @@ import pytest
 
 from fvs_client import (
     ContextAccessResult,
+    ContextEntry,
+    ContextInfo,
     ExcludeResult,
     IgPackageResult,
     IncludedIg,
@@ -21,11 +23,13 @@ from fvs_client import (
     PackageSource,
     ServerError,
     TerminologyMode,
+    TerminologySettings,
 )
 from fvs_client._parsing import (
     build_meta,
     build_raw,
     parse_context_access,
+    parse_context_info,
     parse_dependencies,
     parse_exclude,
     parse_files,
@@ -228,3 +232,71 @@ def test_package_list_empty(body: Any) -> None:
 def test_package_list_rejects_non_object_body() -> None:
     with pytest.raises(ServerError):
         parse_package_list(_raw_json([{"name": "a"}]))
+
+
+def test_context_info() -> None:
+    r = parse_context_info(_raw("admin/context_set.json"))
+    assert isinstance(r, ContextInfo)
+    assert (r.fhir_version, r.revision, r.active) == ("R4", 7, True)
+    assert r.included == ("hl7.fhir.uv.ips#1.1.0", "a.ig#1.0.0|b.ig#2.0.0")
+    assert r.contexts == (
+        ContextEntry(
+            key="hl7.fhir.uv.ips#1.1.0",
+            aliases=(),
+            active=True,
+            inactive_reason=None,
+            owner="acme",
+            shareable=True,
+            terminology=TerminologySettings(mode="server", server="https://tx.fhir.org/r4"),
+        ),
+        ContextEntry(
+            key="a.ig#1.0.0|b.ig#2.0.0",
+            aliases=("a.ig#1.0.0|b.ig#2.0",),
+            active=True,
+            inactive_reason=None,
+            owner=None,
+            shareable=None,
+            terminology=None,
+        ),
+    )
+    assert r.meta.request_id == "r-1"
+    assert r.raw == load_json("admin/context_set.json")
+
+
+def test_context_info_inactive_version() -> None:
+    r = parse_context_info(_raw("admin/context_set_inactive.json"))
+    assert r.active is False
+    assert r.contexts[0].active is False
+    assert r.contexts[0].inactive_reason == "fhir-version-disabled"
+
+
+def test_context_info_lenient() -> None:
+    body = {
+        "fhirVersion": "R4",
+        "revision": "7",
+        "active": "yes",
+        "contexts": [{"aliases": "x", "terminology": "none"}, "skip", None],
+    }
+    r = parse_context_info(_raw_json(body))
+    assert (r.revision, r.active, r.included) == (None, None, ())
+    assert r.contexts == (
+        ContextEntry(
+            key="",
+            aliases=(),
+            active=None,
+            inactive_reason=None,
+            owner=None,
+            shareable=None,
+            terminology=None,
+        ),
+    )
+
+
+def test_context_info_empty() -> None:
+    r = parse_context_info(_raw_json({"fhirVersion": "R4", "revision": 0, "active": True}))
+    assert (r.included, r.contexts) == ((), ())
+
+
+def test_context_info_rejects_non_object_body() -> None:
+    with pytest.raises(ServerError):
+        parse_context_info(_raw_json(["R4"]))

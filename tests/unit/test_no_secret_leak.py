@@ -33,6 +33,7 @@ OPERATIONS: list[tuple[str, str, Callable[[Client], Any]]] = [
         lambda c: c.packages.update("a.ig", "1.0.0", AccessChange(owner="acme")),
     ),
     ("GET", "/igs", lambda c: c.packages.list()),
+    ("GET", "/R4/validator", lambda c: c.contexts.get("R4")),
     ("GET", "/igs/a.ig/1.0.0/dependencies", lambda c: c.packages.dependencies("a.ig", "1.0.0")),
     ("GET", "/igs/a.ig/1.0.0/conformance", lambda c: c.packages.files("a.ig", "1.0.0")),
     ("GET", "/health", lambda c: c.health.check()),

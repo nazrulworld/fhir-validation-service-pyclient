@@ -14,7 +14,11 @@ import pytest
 from fvs_client import (
     APIError,
     AuthenticationError,
+    BadRequestError,
     Client,
+    ContextInfo,
+    FhirVersion,
+    InputError,
     NotFoundError,
     PackageList,
     PackageSource,
@@ -115,3 +119,88 @@ def test_us1_8_errors(
 
 def test_us1_9_feature_detection(client: Client) -> None:
     assert callable(getattr(client.packages, "list", None))
+
+
+# --------------------------------------------------------------------------- US2 contexts.get
+
+
+@pytest.mark.parametrize("version", ["R4", FhirVersion.R4])
+def test_us2_1_get_returns_the_committed_state(
+    client: Client, mock_router: MockRouter, version: FhirVersion | str
+) -> None:
+    mock_router.add("GET", "/R4/validator", json=load_json("admin/context_set.json"))
+    info = client.contexts.get(version)
+    assert isinstance(info, ContextInfo)
+    assert (info.fhir_version, info.revision, info.active) == ("R4", 7, True)
+    assert info.included == ("hl7.fhir.uv.ips#1.1.0", "a.ig#1.0.0|b.ig#2.0.0")
+    first = info.contexts[0]
+    assert (first.key, first.owner, first.shareable, first.active) == (
+        "hl7.fhir.uv.ips#1.1.0",
+        "acme",
+        True,
+        True,
+    )
+    assert first.terminology is not None
+    assert first.terminology.server == "https://tx.fhir.org/r4"
+    assert (mock_router.last.method, mock_router.last.url.path) == ("GET", "/R4/validator")
+
+
+def test_us2_2_include_key_matches_included(client: Client, mock_router: MockRouter) -> None:
+    mock_router.add("POST", "/R4/validator", json=load_json("admin/include_single.json"))
+    mock_router.add("GET", "/R4/validator", json=load_json("admin/context_set.json"))
+    inc = client.contexts.include("R4", "hl7.fhir.uv.ips#1.1.0")
+    assert inc.key in client.contexts.get("R4").included
+
+
+def test_us2_3_context_the_caller_may_not_use(client: Client, mock_router: MockRouter) -> None:
+    mock_router.add("GET", "/R4/validator", json=load_json("admin/context_set.json"))
+    other = client.contexts.get("R4").contexts[1]
+    assert other.key == "a.ig#1.0.0|b.ig#2.0.0"
+    assert other.aliases == ("a.ig#1.0.0|b.ig#2.0",)
+    assert (other.owner, other.shareable, other.terminology) == (None, None, None)
+
+
+def test_us2_4_disabled_version_is_a_result(client: Client, mock_router: MockRouter) -> None:
+    mock_router.add("GET", "/R5/validator", json=load_json("admin/context_set_inactive.json"))
+    info = client.contexts.get("R5")
+    assert info.active is False
+    assert info.contexts[0].inactive_reason == "fhir-version-disabled"
+
+
+def test_us2_5_unknown_version_is_rejected_locally(client: Client, mock_router: MockRouter) -> None:
+    with pytest.raises(InputError):
+        client.contexts.get("R6")
+    assert mock_router.requests == []
+
+
+def test_us2_6_old_service_answers_method_not_allowed(
+    client: Client, mock_router: MockRouter
+) -> None:
+    _problem(mock_router, "GET", "/R4/validator", 405, "method-not-allowed")
+    with pytest.raises(BadRequestError) as info:
+        client.contexts.get("R4")
+    assert info.value.problem_type == ProblemType.METHOD_NOT_ALLOWED
+
+
+def test_us2_7_raw(client: Client, mock_router: MockRouter) -> None:
+    mock_router.add("GET", "/R4/validator", json=load_json("admin/context_set.json"))
+    raw = client.contexts.get("R4", raw=True)
+    assert isinstance(raw, RawResponse)
+    assert raw.json() == load_json("admin/context_set.json")
+
+
+@pytest.mark.parametrize(
+    ("status", "name", "cls"),
+    [
+        (401, "unauthorized", AuthenticationError),
+        (403, "forbidden", PermissionDeniedError),
+        (500, "internal-error", ServerError),
+        (503, "not-ready", ServiceUnavailableError),
+    ],
+)
+def test_us2_8_errors(
+    client: Client, mock_router: MockRouter, status: int, name: str, cls: type[APIError]
+) -> None:
+    _problem(mock_router, "GET", "/R4/validator", status, name)
+    with pytest.raises(cls):
+        client.contexts.get("R4", retries=0)

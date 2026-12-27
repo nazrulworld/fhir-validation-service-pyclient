@@ -38,6 +38,7 @@ __all__ = [
     "build_dependencies",
     "build_exclude",
     "build_files",
+    "build_get_contexts",
     "build_health",
     "build_include",
     "build_list_packages",
@@ -205,6 +206,12 @@ def build_exclude(fhir_version: FhirVersion | str, ig: IgInput) -> RequestSpec:
         params={"ig": check_exact_ig(ig)},
         is_admin=True,
     )
+
+
+def build_get_contexts(fhir_version: FhirVersion | str) -> RequestSpec:
+    """``GET /{version}/validator`` (needs service 1.1; a read, so ``is_admin`` stays False)."""
+    version = FhirVersion.parse(fhir_version)
+    return RequestSpec(method="GET", path=f"/{version}/validator")
 
 
 def build_context_update(

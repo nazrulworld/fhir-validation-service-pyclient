@@ -8,13 +8,14 @@ import json
 import httpx
 import pytest
 
-from fvs_client import AccessChange, IgRef, InputError, TerminologySettings
+from fvs_client import AccessChange, FhirVersion, IgRef, InputError, TerminologySettings
 from fvs_client._requests import (
     RequestSpec,
     build_context_update,
     build_dependencies,
     build_exclude,
     build_files,
+    build_get_contexts,
     build_include,
     build_list_packages,
     build_package_update,
@@ -145,3 +146,15 @@ def test_list_packages() -> None:
     assert (spec.method, spec.path, spec.is_admin) == ("GET", "/igs", False)
     assert dict(spec.params) == {}
     assert spec.accept == "application/json"
+
+
+@pytest.mark.parametrize("version", ["R4", "r4", FhirVersion.R4])
+def test_get_contexts(version: FhirVersion | str) -> None:
+    spec = build_get_contexts(version)
+    assert (spec.method, spec.path, spec.is_admin) == ("GET", "/R4/validator", False)
+    assert dict(spec.params) == {}
+
+
+def test_get_contexts_rejects_unknown_version() -> None:
+    with pytest.raises(InputError):
+        build_get_contexts("R6")

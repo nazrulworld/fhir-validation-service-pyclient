@@ -23,6 +23,8 @@ __all__ = [
     "AllowlistSource",
     "AllowlistState",
     "ContextAccessResult",
+    "ContextEntry",
+    "ContextInfo",
     "ContextState",
     "DatabaseHealth",
     "ExcludeResult",
@@ -913,6 +915,60 @@ class ContextAccessResult(_ToDictMixin):
     shareable: bool | None
     terminology: TerminologySettings | None
     warnings: tuple[str, ...]
+    meta: ResponseMeta
+    raw: Mapping[str, Any]
+
+
+@_model
+class ContextEntry(_ToDictMixin):
+    """One validator context of a FHIR version (an entry of ``ContextInfo.contexts``).
+
+    ``owner``, ``shareable`` and ``terminology`` are present only when the caller may use the
+    context (or is the system organisation); otherwise they are ``None``.
+
+    Attributes:
+        key: Context key: ``name#version``, or ``A#a|B#b`` for a two-IG context.
+        aliases: Other values that find this context (two-IG contexts).
+        active: Whether the context is active.
+        inactive_reason: Why it is inactive (only value today: ``fhir-version-disabled``).
+        owner: Owning organisation.
+        shareable: Whether the context is shareable.
+        terminology: The context's terminology setting.
+    """
+
+    key: str
+    aliases: tuple[str, ...]
+    active: bool | None
+    inactive_reason: str | None
+    owner: str | None
+    shareable: bool | None
+    terminology: TerminologySettings | None
+
+
+@_model
+class ContextInfo(_ToDictMixin):
+    """Result of ``contexts.get()`` (``GET /{version}/validator``, service 1.1).
+
+    The committed validator configuration of one FHIR version, read from shared storage, so
+    every instance gives the same answer. Not to be confused with ``ValidationContextInfo``,
+    the context a single validation used.
+
+    Attributes:
+        fhir_version: FHIR version.
+        revision: Configuration revision.
+        active: False when the service does not enable this FHIR version.
+        included: Included context keys; the same strings as ``IncludeResult.included`` and
+            ``ExcludeResult.included``.
+        contexts: One entry per key, in the same order as ``included``.
+        meta: Request id, rate-limit information, timing, attempts.
+        raw: The response body exactly as received.
+    """
+
+    fhir_version: str | None
+    revision: int | None
+    active: bool | None
+    included: tuple[str, ...]
+    contexts: tuple[ContextEntry, ...]
     meta: ResponseMeta
     raw: Mapping[str, Any]
 

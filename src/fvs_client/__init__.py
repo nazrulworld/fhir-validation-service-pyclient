@@ -43,6 +43,8 @@ from fvs_client.errors import (
 from fvs_client.models import (
     AccessChange,
     ContextAccessResult,
+    ContextEntry,
+    ContextInfo,
     ExcludeResult,
     FhirVersion,
     HealthReport,
@@ -92,6 +94,8 @@ __all__ = [
     "Client",
     "ConflictError",
     "ContextAccessResult",
+    "ContextEntry",
+    "ContextInfo",
     "DependencyConflictError",
     "ExcludeResult",
     "FVSConnectionError",
