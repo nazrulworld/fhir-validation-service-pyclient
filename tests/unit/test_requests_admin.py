@@ -8,14 +8,17 @@ import json
 import httpx
 import pytest
 
-from fvs_client import AccessChange, IgRef, InputError, TerminologySettings
+from fvs_client import AccessChange, FhirVersion, IgRef, InputError, TerminologySettings
 from fvs_client._requests import (
     RequestSpec,
     build_context_update,
+    build_delete_package,
     build_dependencies,
     build_exclude,
     build_files,
+    build_get_contexts,
     build_include,
+    build_list_packages,
     build_package_update,
     build_register,
     build_upload,
@@ -134,3 +137,56 @@ def test_json_bodies_serialise() -> None:
         "R4", "a#1.0.0", shareable=None, terminology=TerminologySettings(mode="none")
     )
     assert json.loads(json.dumps(spec.json)) == spec.json
+
+
+# --------------------------------------------------------------------------- 002 package admin
+
+
+def test_list_packages() -> None:
+    spec = build_list_packages()
+    assert (spec.method, spec.path, spec.is_admin) == ("GET", "/igs", False)
+    assert dict(spec.params) == {}
+    assert spec.accept == "application/json"
+
+
+@pytest.mark.parametrize("version", ["R4", "r4", FhirVersion.R4])
+def test_get_contexts(version: FhirVersion | str) -> None:
+    spec = build_get_contexts(version)
+    assert (spec.method, spec.path, spec.is_admin) == ("GET", "/R4/validator", False)
+    assert dict(spec.params) == {}
+
+
+def test_get_contexts_rejects_unknown_version() -> None:
+    with pytest.raises(InputError):
+        build_get_contexts("R6")
+
+
+def test_delete_package() -> None:
+    spec = build_delete_package("hl7.fhir.uv.ips", "1.1.0")
+    assert (spec.method, spec.path, spec.is_admin) == ("DELETE", "/igs/hl7.fhir.uv.ips/1.1.0", True)
+    # No success body, errors are problem+json: Accept: application/json gets a 406 from FVS 1.1.
+    assert spec.accept == "application/problem+json"
+    assert spec.json is None
+    assert dict(spec.params) == {}
+
+
+@pytest.mark.parametrize(
+    ("name", "version", "path"),
+    [
+        ("a/b", "1.0.0", "/igs/a%2Fb/1.0.0"),
+        ("a#b", "1.0.0", "/igs/a%23b/1.0.0"),
+        ("a|b", "1.0.0", "/igs/a%7Cb/1.0.0"),
+        ("a b", "1.0.0", "/igs/a%20b/1.0.0"),
+        ("a%b", "1.0.0+x", "/igs/a%25b/1.0.0%2Bx"),
+    ],
+)
+def test_delete_package_encodes_segments(name: str, version: str, path: str) -> None:
+    assert build_delete_package(name, version).path == path
+
+
+@pytest.mark.parametrize(
+    ("name", "version"), [("", "1.0.0"), ("a.ig", ""), ("a.ig", "latest"), ("a.ig", "1.2.x")]
+)
+def test_delete_package_rejects_locally(name: str, version: str) -> None:
+    with pytest.raises(InputError):
+        build_delete_package(name, version)

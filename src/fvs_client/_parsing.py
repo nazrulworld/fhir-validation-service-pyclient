@@ -14,6 +14,8 @@ from fvs_client.models import (
     AllowlistSource,
     AllowlistState,
     ContextAccessResult,
+    ContextEntry,
+    ContextInfo,
     DatabaseHealth,
     ExcludeResult,
     FhirVersion,
@@ -29,6 +31,9 @@ from fvs_client.models import (
     PackageAccessResult,
     PackageDependencies,
     PackageFiles,
+    PackageInfo,
+    PackageList,
+    PackageSource,
     RateLimitInfo,
     RawResponse,
     ReadinessReport,
@@ -298,6 +303,37 @@ def parse_exclude(raw: RawResponse) -> ExcludeResult:
     )
 
 
+def _context_entry(value: Any) -> ContextEntry | None:
+    if not isinstance(value, dict):
+        return None
+    item: dict[str, Any] = value  # pyright: ignore[reportUnknownVariableType]
+    return ContextEntry(
+        key=str(item.get("key", "")),
+        aliases=_strs(item.get("aliases")),
+        active=_opt_bool(item.get("active")),
+        inactive_reason=_opt_str(item.get("inactiveReason")),
+        owner=_opt_str(item.get("owner")),
+        shareable=_opt_bool(item.get("shareable")),
+        terminology=_terminology(item.get("terminology")),
+    )
+
+
+def parse_context_info(raw: RawResponse) -> ContextInfo:
+    """Parse a ``ContextSetResponse`` (``GET /{version}/validator``)."""
+    data = json_object(raw)
+    return ContextInfo(
+        fhir_version=_opt_str(data.get("fhirVersion")),
+        revision=_opt_int(data.get("revision")),
+        active=_opt_bool(data.get("active")),
+        included=_strs(data.get("included")),
+        contexts=tuple(
+            c for c in (_context_entry(x) for x in as_list(data.get("contexts"))) if c is not None
+        ),
+        meta=raw.meta,
+        raw=data,
+    )
+
+
 def parse_context_access(raw: RawResponse) -> ContextAccessResult:
     """Parse an ``IncludeAccessResponse``."""
     data = json_object(raw)
@@ -344,6 +380,11 @@ def parse_package_access(raw: RawResponse) -> PackageAccessResult:
     )
 
 
+def parse_empty(raw: RawResponse) -> None:
+    """Successful response with no result (204); any body is ignored."""
+    return None
+
+
 def parse_dependencies(raw: RawResponse) -> PackageDependencies:
     """Parse the dependencies graph response."""
     data = json_object(raw)
@@ -363,6 +404,32 @@ def parse_files(raw: RawResponse) -> PackageFiles:
         name=_opt_str(data.get("name")),
         version=_opt_str(data.get("version")),
         files=_strs(data.get("files")),
+        meta=raw.meta,
+        raw=data,
+    )
+
+
+def _package_info(value: Any) -> PackageInfo | None:
+    if not isinstance(value, dict):
+        return None
+    item: dict[str, Any] = value  # pyright: ignore[reportUnknownVariableType]
+    return PackageInfo(
+        name=str(item.get("name", "")),
+        version=str(item.get("version", "")),
+        source=coerce_enum(PackageSource, item.get("source")),
+        size=_opt_int(item.get("size")),
+        owner=_opt_str(item.get("owner")),
+        shareable=_opt_bool(item.get("shareable")),
+    )
+
+
+def parse_package_list(raw: RawResponse) -> PackageList:
+    """Parse an ``IgPackageList`` (``GET /igs``)."""
+    data = json_object(raw)
+    return PackageList(
+        packages=tuple(
+            p for p in (_package_info(x) for x in as_list(data.get("packages"))) if p is not None
+        ),
         meta=raw.meta,
         raw=data,
     )

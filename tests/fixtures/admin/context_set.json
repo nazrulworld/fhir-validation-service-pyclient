@@ -1,0 +1,21 @@
+{
+  "fhirVersion": "R4",
+  "revision": 7,
+  "active": true,
+  "included": ["hl7.fhir.uv.ips#1.1.0", "a.ig#1.0.0|b.ig#2.0.0"],
+  "contexts": [
+    {
+      "key": "hl7.fhir.uv.ips#1.1.0",
+      "owner": "acme",
+      "shareable": true,
+      "aliases": [],
+      "terminology": {"mode": "server", "server": "https://tx.fhir.org/r4"},
+      "active": true
+    },
+    {
+      "key": "a.ig#1.0.0|b.ig#2.0.0",
+      "aliases": ["a.ig#1.0.0|b.ig#2.0"],
+      "active": true
+    }
+  ]
+}

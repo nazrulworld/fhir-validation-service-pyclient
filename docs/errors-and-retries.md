@@ -15,6 +15,7 @@ FVSError
     ├── PermissionDeniedError             # 403
     ├── NotFoundError                     # 404
     ├── ConflictError                     # 409
+    │   └── PackageInUseError             # 409 package-in-use .used_by (service 1.1)
     ├── RateLimitError                    # 429 .scope .limit .retry_after
     ├── ServiceUnavailableError           # 503 .retry_after
     └── ServerError                       # 500 and other 5xx
@@ -39,6 +40,25 @@ except APIError as e:
         ...
     print(e.request_id)  # quote it when reporting a problem to the operator
 ```
+
+### A package still in use
+
+`packages.delete()` raises `PackageInUseError`, a `ConflictError`, while any validator context
+still uses the package. `used_by` names every one of them, so nothing else needs to be called to
+tell the operator what to exclude first:
+
+```python
+from fvs_client import PackageInUseError
+
+try:
+    admin.packages.delete("hl7.fhir.uv.ips", "1.1.0")
+except PackageInUseError as e:
+    print([(u.fhir_version, u.context) for u in e.used_by])
+    # [('R4', 'hl7.fhir.uv.ips#1.1.0'), ('R5', 'a.ig#1.0.0|hl7.fhir.uv.ips#1.1.0')]
+```
+
+`except ConflictError` keeps catching it. The delete is never retried after a connection failure
+or timeout.
 
 ## Retries
 

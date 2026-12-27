@@ -13,7 +13,7 @@ import datetime as _dt
 import enum
 import json
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from typing import Any, TypeVar, cast, dataclass_transform
 
 from fvs_client.errors import InputError
@@ -23,6 +23,8 @@ __all__ = [
     "AllowlistSource",
     "AllowlistState",
     "ContextAccessResult",
+    "ContextEntry",
+    "ContextInfo",
     "ContextState",
     "DatabaseHealth",
     "ExcludeResult",
@@ -40,6 +42,10 @@ __all__ = [
     "PackageAccessResult",
     "PackageDependencies",
     "PackageFiles",
+    "PackageInfo",
+    "PackageList",
+    "PackageSource",
+    "PackageUser",
     "Problem",
     "ProblemType",
     "RateLimitInfo",
@@ -156,7 +162,7 @@ def _problem_short_name(type_uri: str) -> str:
 
 
 class ProblemType(enum.StrEnum):
-    """Every problem type the FHIR Validation Service 1.0 documents (by short name)."""
+    """Every problem type the FHIR Validation Service 1.0 and 1.1 document (by short name)."""
 
     INVALID_REQUEST = "invalid-request"
     INVALID_RESOURCE = "invalid-resource"
@@ -173,6 +179,7 @@ class ProblemType(enum.StrEnum):
     NOT_ACCEPTABLE = "not-acceptable"
     CONFLICT = "conflict"
     ALIAS_CONFLICT = "alias-conflict"
+    PACKAGE_IN_USE = "package-in-use"
     PACKAGE_TOO_LARGE = "package-too-large"
     PAYLOAD_TOO_LARGE = "payload-too-large"
     UNSUPPORTED_MEDIA_TYPE = "unsupported-media-type"
@@ -334,6 +341,19 @@ class ValidationIssue(_ToDictMixin):
 
 
 @_model
+class PackageUser(_ToDictMixin):
+    """A validator context that still uses a package (from a refused ``packages.delete``).
+
+    Attributes:
+        fhir_version: FHIR version of the context (``fhirVersion``).
+        context: The context key: ``name#version``, or ``A#a|B#b`` for a two-IG context.
+    """
+
+    fhir_version: str
+    context: str
+
+
+@_model
 class Problem(_ToDictMixin):
     """An RFC 9457 problem document sent with an error response.
 
@@ -350,6 +370,7 @@ class Problem(_ToDictMixin):
         scope: Which limit was reached (``rate-limited`` only).
         limit: The per-minute limit that was reached (``rate-limited`` only).
         retry_after_seconds: Seconds to wait (``rate-limited`` only).
+        used_by: Contexts still using the package (``package-in-use`` only, service 1.1).
         extensions: Any other members of the problem document.
     """
 
@@ -365,6 +386,7 @@ class Problem(_ToDictMixin):
     scope: RateLimitScope | str | None = None
     limit: int | None = None
     retry_after_seconds: int | None = None
+    used_by: tuple[PackageUser, ...] = ()
     extensions: Mapping[str, Any] = dataclasses.field(default_factory=dict[str, Any])
 
 
@@ -465,6 +487,16 @@ def _check_http_base_url(value: str, what: str) -> str:
     return value
 
 
+def _is_series(version: str) -> bool:
+    """True for a version series such as ``1.2.x`` (any ``x``/``X`` segment)."""
+    return any(p in ("x", "X") for p in version.split("."))
+
+
+def _is_exact(version: str) -> bool:
+    """True for an exact version: not ``latest`` and not a series."""
+    return version != "latest" and not _is_series(version)
+
+
 def _bad_ig_token(value: str) -> bool:
     return not value or any(c.isspace() or c in _FORBIDDEN_IG_CHARS for c in value)
 
@@ -505,12 +537,12 @@ class IgRef(_ToDictMixin):
     @property
     def is_series(self) -> bool:
         """True for a version series such as ``1.2.x``."""
-        return self.version is not None and any(p in ("x", "X") for p in self.version.split("."))
+        return self.version is not None and _is_series(self.version)
 
     @property
     def is_exact(self) -> bool:
         """True for an exact version (not ``None``, ``latest`` or a series)."""
-        return self.version is not None and self.version != "latest" and not self.is_series
+        return self.version is not None and _is_exact(self.version)
 
     def __str__(self) -> str:
         return self.name if self.version is None else f"{self.name}#{self.version}"
@@ -898,6 +930,60 @@ class ContextAccessResult(_ToDictMixin):
 
 
 @_model
+class ContextEntry(_ToDictMixin):
+    """One validator context of a FHIR version (an entry of ``ContextInfo.contexts``).
+
+    ``owner``, ``shareable`` and ``terminology`` are present only when the caller may use the
+    context (or is the system organisation); otherwise they are ``None``.
+
+    Attributes:
+        key: Context key: ``name#version``, or ``A#a|B#b`` for a two-IG context.
+        aliases: Other values that find this context (two-IG contexts).
+        active: Whether the context is active.
+        inactive_reason: Why it is inactive (only value today: ``fhir-version-disabled``).
+        owner: Owning organisation.
+        shareable: Whether the context is shareable.
+        terminology: The context's terminology setting.
+    """
+
+    key: str
+    aliases: tuple[str, ...]
+    active: bool | None
+    inactive_reason: str | None
+    owner: str | None
+    shareable: bool | None
+    terminology: TerminologySettings | None
+
+
+@_model
+class ContextInfo(_ToDictMixin):
+    """Result of ``contexts.get()`` (``GET /{version}/validator``, service 1.1).
+
+    The committed validator configuration of one FHIR version, read from shared storage, so
+    every instance gives the same answer. Not to be confused with ``ValidationContextInfo``,
+    the context a single validation used.
+
+    Attributes:
+        fhir_version: FHIR version.
+        revision: Configuration revision.
+        active: False when the service does not enable this FHIR version.
+        included: Included context keys; the same strings as ``IncludeResult.included`` and
+            ``ExcludeResult.included``.
+        contexts: One entry per key, in the same order as ``included``.
+        meta: Request id, rate-limit information, timing, attempts.
+        raw: The response body exactly as received.
+    """
+
+    fhir_version: str | None
+    revision: int | None
+    active: bool | None
+    included: tuple[str, ...]
+    contexts: tuple[ContextEntry, ...]
+    meta: ResponseMeta
+    raw: Mapping[str, Any]
+
+
+@_model
 class IgPackageResult(_ToDictMixin):
     """Result of ``packages.upload`` and ``packages.register``.
 
@@ -983,6 +1069,65 @@ class PackageFiles(_ToDictMixin):
     files: tuple[str, ...]
     meta: ResponseMeta
     raw: Mapping[str, Any]
+
+
+class PackageSource(enum.StrEnum):
+    """How a stored IG package got into the service (``packages.list()``, service 1.1)."""
+
+    DOWNLOADED = "downloaded"
+    """Fetched from a package registry or an approved URL."""
+    UPLOADED = "uploaded"
+    """Uploaded as an archive."""
+    UNKNOWN = "unknown"
+    """Stored before the service recorded the origin."""
+
+
+@_model
+class PackageInfo(_ToDictMixin):
+    """One stored IG package version (an entry of ``packages.list()``).
+
+    Attributes:
+        name: Package id.
+        version: Exact package version.
+        source: How it got into the service (``PackageSource``, or ``str`` if unknown).
+        size: Size of the stored archive in bytes.
+        owner: Short name of the owning organisation.
+        shareable: Whether other organisations may use it.
+    """
+
+    name: str
+    version: str
+    source: PackageSource | str | None
+    size: int | None
+    owner: str | None
+    shareable: bool | None
+
+
+@_model
+class PackageList(_ToDictMixin):
+    """Result of ``packages.list()`` (``GET /igs``, service 1.1).
+
+    The stored packages the caller may see (its own organisation's plus every shareable one;
+    the system organisation sees all), in service order: by name, then version order. Iterate
+    over it or call ``len()`` like a list.
+
+    Attributes:
+        packages: The packages, in service order.
+        meta: Request id, rate-limit information, timing, attempts.
+        raw: The response body exactly as received.
+    """
+
+    packages: tuple[PackageInfo, ...]
+    meta: ResponseMeta
+    raw: Mapping[str, Any]
+
+    def __iter__(self) -> Iterator[PackageInfo]:
+        """Iterate over ``packages``."""
+        return iter(self.packages)
+
+    def __len__(self) -> int:
+        """Number of packages."""
+        return len(self.packages)
 
 
 # --------------------------------------------------------------------------- health

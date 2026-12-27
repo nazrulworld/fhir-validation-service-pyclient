@@ -3,9 +3,14 @@
 from __future__ import annotations
 
 import json
+from typing import Any
+
+import pytest
 
 from fvs_client import (
     ContextAccessResult,
+    ContextEntry,
+    ContextInfo,
     ExcludeResult,
     IgPackageResult,
     IncludedIg,
@@ -13,18 +18,26 @@ from fvs_client import (
     PackageAccessResult,
     PackageDependencies,
     PackageFiles,
+    PackageInfo,
+    PackageList,
+    PackageSource,
+    ServerError,
     TerminologyMode,
+    TerminologySettings,
 )
 from fvs_client._parsing import (
     build_meta,
     build_raw,
     parse_context_access,
+    parse_context_info,
     parse_dependencies,
+    parse_empty,
     parse_exclude,
     parse_files,
     parse_ig_package,
     parse_include,
     parse_package_access,
+    parse_package_list,
 )
 from fvs_client.models import RawResponse
 from tests.fixtures import load, load_json
@@ -136,3 +149,163 @@ def test_to_dict_and_missing_fields() -> None:
     assert d["ig_packages"][1]["requested_version"] == "latest"
     assert d["terminology"] == {"mode": "none", "server": None}
     json.dumps(d)
+
+
+# --------------------------------------------------------------------------- 002 package admin
+
+
+def _raw_json(body: Any) -> RawResponse:
+    h = {"content-type": "application/json", "x-request-id": "r-2"}
+    return build_raw(200, h, json.dumps(body).encode(), build_meta(200, h, 0.0, 1))
+
+
+def test_package_list() -> None:
+    r = parse_package_list(_raw("admin/package_list.json"))
+    assert isinstance(r, PackageList)
+    assert r.packages == (
+        PackageInfo(
+            name="hl7.fhir.uv.ips",
+            version="1.1.0",
+            source=PackageSource.DOWNLOADED,
+            size=1048576,
+            owner="acme",
+            shareable=True,
+        ),
+        PackageInfo(
+            name="my.ig",
+            version="1.9.0",
+            source=PackageSource.UPLOADED,
+            size=2048,
+            owner="acme",
+            shareable=False,
+        ),
+        PackageInfo(
+            name="my.ig",
+            version="1.10.0",
+            source=PackageSource.UNKNOWN,
+            size=4096,
+            owner="system",
+            shareable=True,
+        ),
+    )
+    assert len(r) == 3
+    assert list(r) == list(r.packages)
+    assert r.meta.request_id == "r-1"
+    assert r.raw == load_json("admin/package_list.json")
+    assert r.to_dict()["packages"][0]["source"] == "downloaded"
+
+
+def test_package_list_keeps_service_order() -> None:
+    r = parse_package_list(_raw("admin/package_list.json"))
+    assert [p.version for p in r if p.name == "my.ig"] == ["1.9.0", "1.10.0"]
+
+
+def test_package_list_lenient_items() -> None:
+    body = {
+        "packages": [
+            {"name": "a", "version": "1.0.0", "source": "mirrored", "size": "12"},
+            {"size": 1.5, "shareable": "yes"},
+            {"name": "b", "version": "2.0.0", "size": True},
+            "not-an-object",
+            None,
+        ]
+    }
+    r = parse_package_list(_raw_json(body))
+    assert len(r) == 3
+    first, second, third = r.packages
+    assert first.source == "mirrored"
+    assert not isinstance(first.source, PackageSource)
+    assert first.size is None
+    assert (first.owner, first.shareable) == (None, None)
+    assert (second.name, second.version, second.size, second.shareable) == ("", "", None, None)
+    assert second.source is None
+    assert third.size is None
+
+
+@pytest.mark.parametrize("body", [{"packages": []}, {}, {"packages": "nope"}])
+def test_package_list_empty(body: Any) -> None:
+    r = parse_package_list(_raw_json(body))
+    assert len(r) == 0
+    assert not r
+    assert list(r) == []
+
+
+def test_package_list_rejects_non_object_body() -> None:
+    with pytest.raises(ServerError):
+        parse_package_list(_raw_json([{"name": "a"}]))
+
+
+def test_context_info() -> None:
+    r = parse_context_info(_raw("admin/context_set.json"))
+    assert isinstance(r, ContextInfo)
+    assert (r.fhir_version, r.revision, r.active) == ("R4", 7, True)
+    assert r.included == ("hl7.fhir.uv.ips#1.1.0", "a.ig#1.0.0|b.ig#2.0.0")
+    assert r.contexts == (
+        ContextEntry(
+            key="hl7.fhir.uv.ips#1.1.0",
+            aliases=(),
+            active=True,
+            inactive_reason=None,
+            owner="acme",
+            shareable=True,
+            terminology=TerminologySettings(mode="server", server="https://tx.fhir.org/r4"),
+        ),
+        ContextEntry(
+            key="a.ig#1.0.0|b.ig#2.0.0",
+            aliases=("a.ig#1.0.0|b.ig#2.0",),
+            active=True,
+            inactive_reason=None,
+            owner=None,
+            shareable=None,
+            terminology=None,
+        ),
+    )
+    assert r.meta.request_id == "r-1"
+    assert r.raw == load_json("admin/context_set.json")
+
+
+def test_context_info_inactive_version() -> None:
+    r = parse_context_info(_raw("admin/context_set_inactive.json"))
+    assert r.active is False
+    assert r.contexts[0].active is False
+    assert r.contexts[0].inactive_reason == "fhir-version-disabled"
+
+
+def test_context_info_lenient() -> None:
+    body = {
+        "fhirVersion": "R4",
+        "revision": "7",
+        "active": "yes",
+        "contexts": [{"aliases": "x", "terminology": "none"}, "skip", None],
+    }
+    r = parse_context_info(_raw_json(body))
+    assert (r.revision, r.active, r.included) == (None, None, ())
+    assert r.contexts == (
+        ContextEntry(
+            key="",
+            aliases=(),
+            active=None,
+            inactive_reason=None,
+            owner=None,
+            shareable=None,
+            terminology=None,
+        ),
+    )
+
+
+def test_context_info_empty() -> None:
+    r = parse_context_info(_raw_json({"fhirVersion": "R4", "revision": 0, "active": True}))
+    assert (r.included, r.contexts) == ((), ())
+
+
+def test_context_info_rejects_non_object_body() -> None:
+    with pytest.raises(ServerError):
+        parse_context_info(_raw_json(["R4"]))
+
+
+def test_parse_empty_ignores_any_body() -> None:
+    h: dict[str, str] = {}
+    # Returns None (mypy forbids using that value); the point is that no body raises.
+    parse_empty(build_raw(204, h, b"", build_meta(204, h, 0.0, 1)))
+    parse_empty(_raw_json({"deleted": True}))
+    parse_empty(_raw_json(["not", "an", "object"]))

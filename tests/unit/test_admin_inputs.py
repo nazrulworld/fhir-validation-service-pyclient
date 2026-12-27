@@ -10,6 +10,7 @@ import pytest
 from fvs_client import AccessChange, IgRef, InputError, TerminologySettings
 from fvs_client._inputs import (
     check_exact_ig,
+    check_exact_version,
     check_include_ig,
     check_register_args,
     prepare_archive,
@@ -171,3 +172,24 @@ def test_archive_text_handle_rejected(tmp_path: Path) -> None:
 def test_archive_missing_file(tmp_path: Path) -> None:
     with pytest.raises(InputError):
         prepare_archive(tmp_path / "nope.tgz")
+
+
+# --------------------------------------------------------------------------- packages.delete (002)
+# "An exact version; no `latest` and no series such as `1.2.x`" (contract 1.1.0)
+
+
+@pytest.mark.parametrize("version", ["1.1.0", "2.0.0-ballot", "4.0.1", "1.0.0+build.7"])
+def test_exact_version_accepted(version: str) -> None:
+    check_exact_version("hl7.fhir.uv.ips", version)
+
+
+@pytest.mark.parametrize("version", ["latest", "1.2.x", "1.x", "1.X.0"])
+def test_non_exact_version_rejected(version: str) -> None:
+    with pytest.raises(InputError, match="exact version"):
+        check_exact_version("hl7.fhir.uv.ips", version)
+
+
+@pytest.mark.parametrize(("name", "version"), [("", "1.0.0"), ("a.ig", "")])
+def test_empty_name_or_version_rejected(name: str, version: str) -> None:
+    with pytest.raises(InputError, match="must not be empty"):
+        check_exact_version(name, version)

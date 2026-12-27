@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import io
 from collections.abc import Callable, Iterator
 from typing import Any
@@ -9,9 +10,9 @@ from typing import Any
 import httpx
 import pytest
 
-from fvs_client import AccessChange, Client, IgRef, TerminologySettings
+from fvs_client import AccessChange, APIError, Client, IgRef, TerminologySettings
 from tests.conftest import MockRouter
-from tests.contract._openapi import check_request, check_response
+from tests.contract._openapi import check_accept, check_request, check_response
 from tests.fixtures import load
 
 HOST = "http://localhost:8880"
@@ -65,6 +66,20 @@ CASES: list[tuple[str, str, str, str, Callable[[Client], Any]]] = [
         ),
     ),
     (
+        "validatorApiGetContexts",
+        "GET",
+        "/R4/validator",
+        "admin/context_set.json",
+        lambda c: c.contexts.get("R4"),
+    ),
+    (
+        "validatorApiGetContexts (inactive version)",
+        "GET",
+        "/R5/validator",
+        "admin/context_set_inactive.json",
+        lambda c: c.contexts.get("R5"),
+    ),
+    (
         "igPackageApiUploadIg",
         "POST",
         "/igs/upload",
@@ -91,6 +106,13 @@ CASES: list[tuple[str, str, str, str, Callable[[Client], Any]]] = [
         "/igs/hl7.fhir.uv.ips/1.1.0",
         "admin/ig_access.json",
         lambda c: c.packages.update("hl7.fhir.uv.ips", "1.1.0", AccessChange(shareable=False)),
+    ),
+    (
+        "igPackageApiListIgs",
+        "GET",
+        "/igs",
+        "admin/package_list.json",
+        lambda c: c.packages.list(),
     ),
     (
         "igPackageApiGetDependenciesGraph",
@@ -126,6 +148,7 @@ def test_admin_request_and_response_match_contract(  # noqa: PLR0917 - parametri
     call(client)
     request = router.last
     check_request(request)
+    check_accept(request, op.split(" ", maxsplit=1)[0])
     check_response(request, 200, load(fixture), "application/json")
 
 
@@ -146,3 +169,37 @@ def test_include_error_fixtures_match_contract(status: int, problem: str) -> Non
         content=b'{"igPackageId":"a"}',
     )
     check_response(request, status, load(f"problems/{problem}.json"), "application/problem+json")
+
+
+def _delete_request(
+    client: Client, router: MockRouter, status: int, body: bytes, ctype: str
+) -> httpx.Request:
+    router.add("DELETE", "/igs/hl7.fhir.uv.ips/1.1.0", status, content=body, content_type=ctype)
+    with contextlib.suppress(APIError):
+        client.packages.delete("hl7.fhir.uv.ips", "1.1.0", retries=0)
+    return router.last
+
+
+def test_delete_request_and_204_match_contract(admin: tuple[Client, MockRouter]) -> None:
+    client, router = admin
+    request = _delete_request(client, router, 204, b"", "")
+    check_request(request)
+    # Its only documented media type is application/problem+json; FVS 1.1 answers
+    # Accept: application/json with 406 not-acceptable.
+    check_accept(request, "igPackageApiDeleteIg")
+    # A 204 has no body: only the status is checked against igPackageApiDeleteIg.
+    check_response(request, 204, b"", "")
+
+
+@pytest.mark.parametrize(
+    ("status", "problem"),
+    [(400, "invalid-request"), (404, "package-not-found"), (409, "package-in-use")],
+)
+def test_delete_error_fixtures_match_contract(
+    admin: tuple[Client, MockRouter], status: int, problem: str
+) -> None:
+    client, router = admin
+    body = load(f"problems/{problem}.json")
+    request = _delete_request(client, router, status, body, "application/problem+json")
+    check_request(request)
+    check_response(request, status, body, "application/problem+json")

@@ -32,6 +32,7 @@ from fvs_client.errors import (
     InputError,
     InvalidResourceError,
     NotFoundError,
+    PackageInUseError,
     PermissionDeniedError,
     RateLimitError,
     ServerError,
@@ -42,6 +43,8 @@ from fvs_client.errors import (
 from fvs_client.models import (
     AccessChange,
     ContextAccessResult,
+    ContextEntry,
+    ContextInfo,
     ExcludeResult,
     FhirVersion,
     HealthReport,
@@ -55,6 +58,10 @@ from fvs_client.models import (
     PackageAccessResult,
     PackageDependencies,
     PackageFiles,
+    PackageInfo,
+    PackageList,
+    PackageSource,
+    PackageUser,
     Problem,
     ProblemType,
     RateLimitInfo,
@@ -74,8 +81,12 @@ from fvs_client.models import (
     ValidationResult,
 )
 
-SUPPORTED_API = "1.0"
-"""FHIR Validation Service API version (major.minor) this release supports."""
+SUPPORTED_API = "1.1"
+"""Newest FHIR Validation Service API version (major.minor) this release supports.
+
+Every operation also works with 1.0, except those marked "Needs service 1.1.0 or later"
+(``packages.list``, ``packages.delete`` and ``contexts.get``).
+"""
 
 __all__ = [
     "SUPPORTED_API",
@@ -87,6 +98,8 @@ __all__ = [
     "Client",
     "ConflictError",
     "ContextAccessResult",
+    "ContextEntry",
+    "ContextInfo",
     "DependencyConflictError",
     "ExcludeResult",
     "FVSConnectionError",
@@ -107,6 +120,11 @@ __all__ = [
     "PackageAccessResult",
     "PackageDependencies",
     "PackageFiles",
+    "PackageInUseError",
+    "PackageInfo",
+    "PackageList",
+    "PackageSource",
+    "PackageUser",
     "PermissionDeniedError",
     "Problem",
     "ProblemType",

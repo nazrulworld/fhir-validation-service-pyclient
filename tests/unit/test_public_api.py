@@ -50,6 +50,12 @@ CONTRACT_EXPORTS = {
     "ReadinessReport",
     "LivenessReport",
     "Problem",
+    "PackageUser",
+    "PackageSource",
+    "PackageList",
+    "PackageInfo",
+    "ContextInfo",
+    "ContextEntry",
     # errors
     "FVSError",
     "InputError",
@@ -65,6 +71,7 @@ CONTRACT_EXPORTS = {
     "PermissionDeniedError",
     "NotFoundError",
     "ConflictError",
+    "PackageInUseError",
     "RateLimitError",
     "ServiceUnavailableError",
     "ServerError",
@@ -139,7 +146,14 @@ def test_version_is_pep440() -> None:
 
 
 def test_supported_api() -> None:
-    assert fvs_client.SUPPORTED_API == "1.0"
+    assert fvs_client.SUPPORTED_API == "1.1"
+
+
+def test_package_admin_foundations() -> None:
+    assert fvs_client.ProblemType.PACKAGE_IN_USE.value == "package-in-use"
+    assert issubclass(fvs_client.PackageInUseError, fvs_client.ConflictError)
+    problem = fvs_client.Problem(type_uri="about:blank", type="about:blank", title="", status=0)
+    assert problem.used_by == ()
 
 
 def test_exports_live_in_public_modules() -> None:

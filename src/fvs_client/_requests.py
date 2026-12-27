@@ -15,6 +15,7 @@ from fvs_client._config import Settings
 from fvs_client._inputs import (
     Resource,
     check_exact_ig,
+    check_exact_version,
     check_include_ig,
     check_register_args,
     prepare_resource,
@@ -35,11 +36,14 @@ __all__ = [
     "MultipartFile",
     "RequestSpec",
     "build_context_update",
+    "build_delete_package",
     "build_dependencies",
     "build_exclude",
     "build_files",
+    "build_get_contexts",
     "build_health",
     "build_include",
+    "build_list_packages",
     "build_liveness",
     "build_package_update",
     "build_readiness",
@@ -206,6 +210,12 @@ def build_exclude(fhir_version: FhirVersion | str, ig: IgInput) -> RequestSpec:
     )
 
 
+def build_get_contexts(fhir_version: FhirVersion | str) -> RequestSpec:
+    """``GET /{version}/validator`` (needs service 1.1; a read, so ``is_admin`` stays False)."""
+    version = FhirVersion.parse(fhir_version)
+    return RequestSpec(method="GET", path=f"/{version}/validator")
+
+
 def build_context_update(
     fhir_version: FhirVersion | str, ig: IgInput, change: AccessChange
 ) -> RequestSpec:
@@ -264,6 +274,26 @@ def build_package_update(name: str, version: str, change: AccessChange) -> Reque
         raise InputError("terminology applies to validator contexts only (use contexts.update)")
     return RequestSpec(
         method="PATCH", path=_package_path(name, version), json=change.to_wire(), is_admin=True
+    )
+
+
+def build_list_packages() -> RequestSpec:
+    """``GET /igs`` (needs service 1.1; a read, so ``is_admin`` stays False)."""
+    return RequestSpec(method="GET", path="/igs")
+
+
+def build_delete_package(name: str, version: str) -> RequestSpec:
+    """``DELETE /igs/{name}/{version}`` (exact version; needs service 1.1).
+
+    The operation has no success body (204) and answers errors as problem+json, its only
+    documented media type; the service answers ``Accept: application/json`` with 406.
+    """
+    check_exact_version(name, version)
+    return RequestSpec(
+        method="DELETE",
+        path=_package_path(name, version),
+        accept="application/problem+json",
+        is_admin=True,
     )
 
 

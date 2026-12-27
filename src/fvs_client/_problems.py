@@ -15,6 +15,7 @@ from fvs_client.errors import (
     DependencyConflictError,
     InvalidResourceError,
     NotFoundError,
+    PackageInUseError,
     PermissionDeniedError,
     RateLimitError,
     ServerError,
@@ -22,6 +23,7 @@ from fvs_client.errors import (
     UnknownProfileError,
 )
 from fvs_client.models import (
+    PackageUser,
     Problem,
     ProblemType,
     RateLimitScope,
@@ -44,6 +46,7 @@ _KNOWN_MEMBERS = frozenset(
         "scope",
         "limit",
         "retryAfterSeconds",
+        "usedBy",
     }
 )
 
@@ -68,6 +71,12 @@ _REFINE_400: dict[ProblemType, type[APIError]] = {
     ProblemType.UNKNOWN_PROFILE: UnknownProfileError,
     ProblemType.DEPENDENCY_CONFLICT: DependencyConflictError,
 }
+
+_REFINE_409: dict[ProblemType, type[APIError]] = {
+    ProblemType.PACKAGE_IN_USE: PackageInUseError,
+}
+
+_REFINE: dict[int, dict[ProblemType, type[APIError]]] = {400: _REFINE_400, 409: _REFINE_409}
 
 
 def short_name(type_uri: str) -> str:
@@ -121,6 +130,15 @@ def parse_issue(item: Any) -> ValidationIssue | None:
     )
 
 
+def _package_user(item: Any) -> PackageUser | None:
+    if not isinstance(item, dict):
+        return None
+    data = cast("dict[str, Any]", item)
+    return PackageUser(
+        fhir_version=str(data.get("fhirVersion", "")), context=str(data.get("context", ""))
+    )
+
+
 def parse_problem(headers: Mapping[str, str], content: bytes) -> Problem | None:
     """Parse an RFC 9457 problem body.
 
@@ -146,6 +164,9 @@ def parse_problem(headers: Mapping[str, str], content: bytes) -> Problem | None:
         i for i in (parse_issue(x) for x in as_list(data.get("issues"))) if i is not None
     )
     profiles = tuple(str(p) for p in as_list(data.get("unresolvedProfiles")))
+    used_by = tuple(
+        u for u in (_package_user(x) for x in as_list(data.get("usedBy"))) if u is not None
+    )
     return Problem(
         type_uri=type_uri,
         type=ProblemType.from_uri(type_uri) or name,
@@ -159,14 +180,15 @@ def parse_problem(headers: Mapping[str, str], content: bytes) -> Problem | None:
         scope=_enum_or_str(RateLimitScope, data.get("scope")),
         limit=_int_or_none(data.get("limit")),
         retry_after_seconds=_int_or_none(data.get("retryAfterSeconds")),
+        used_by=used_by,
         extensions={k: v for k, v in data.items() if k not in _KNOWN_MEMBERS},
     )
 
 
 def error_class(status: int, problem: Problem | None) -> type[APIError]:
-    """Pick the error class for ``status``, refined by problem type for 400."""
-    if status == 400 and problem is not None and isinstance(problem.type, ProblemType):
-        refined = _REFINE_400.get(problem.type)
+    """Pick the error class for ``status``, refined by problem type for 400 and 409."""
+    if problem is not None and isinstance(problem.type, ProblemType):
+        refined = _REFINE.get(status, {}).get(problem.type)
         if refined is not None:
             return refined
     cls = _STATUS_CLASS.get(status)

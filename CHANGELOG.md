@@ -8,6 +8,31 @@ breaking changes can happen in any minor release and are marked **BREAKING**.
 
 ## [Unreleased]
 
+Adds support for FHIR Validation Service API **1.1** while keeping **1.0.x** supported
+([#22](https://github.com/nazrulworld/fhir-validation-service-pyclient/issues/22)).
+
+### Added
+
+- `packages.list()` (`GET /igs`): the stored IG packages the caller may see, as a
+  `PackageList` (iterable, sized, with `meta`/`raw`) of `PackageInfo` with `source`
+  (`PackageSource`: `downloaded`, `uploaded`, `unknown`), size, owner and sharing.
+- `packages.delete(name, version)` (`DELETE /igs/{name}/{version}`): delete one exact package
+  version. Never retried after a connection failure or timeout.
+- `contexts.get(fhir_version)` (`GET /{version}/validator`): the committed validator state of a
+  FHIR version as a `ContextInfo` (revision, active flag, included keys, one `ContextEntry`
+  per context).
+- `PackageInUseError` (a `ConflictError`) for the new `ProblemType.PACKAGE_IN_USE`, with
+  `used_by` (`PackageUser`: FHIR version and context key); also `Problem.used_by`.
+- The three new operations need service 1.1.0 or later; on a 1.0 service they raise
+  `NotFoundError` (`list`) or `BadRequestError` with `method-not-allowed` (`delete`, `get`).
+
+### Changed
+
+- Supported service API is now 1.0.x and 1.1.x; `SUPPORTED_API` is `"1.1"` (was `"1.0"`).
+- The pinned service contract snapshot used by the contract tests is now 1.1.0.
+- The integration tests run against both FVS 1.0.0 and 1.1.0. Before, CI ran the service's
+  `latest` image by mistake instead of 1.0.0.
+
 ## [0.1.0] - 2026-11-26
 
 First release, supporting FHIR Validation Service API **1.0.x** on Python **3.11–3.15**. Specification:

@@ -21,7 +21,9 @@ from fvs_client._inputs import (
 from fvs_client._parsing import (
     finalize,
     parse_context_access,
+    parse_context_info,
     parse_dependencies,
+    parse_empty,
     parse_exclude,
     parse_files,
     parse_health,
@@ -29,17 +31,21 @@ from fvs_client._parsing import (
     parse_include,
     parse_liveness,
     parse_package_access,
+    parse_package_list,
     parse_readiness,
     validation_parser,
 )
 from fvs_client._requests import (
     RequestSpec,
     build_context_update,
+    build_delete_package,
     build_dependencies,
     build_exclude,
     build_files,
+    build_get_contexts,
     build_health,
     build_include,
+    build_list_packages,
     build_liveness,
     build_package_update,
     build_readiness,
@@ -52,6 +58,7 @@ from fvs_client.errors import FVSError
 from fvs_client.models import (
     AccessChange,
     ContextAccessResult,
+    ContextInfo,
     ExcludeResult,
     FhirVersion,
     HealthReport,
@@ -63,6 +70,7 @@ from fvs_client.models import (
     PackageAccessResult,
     PackageDependencies,
     PackageFiles,
+    PackageList,
     RawResponse,
     ReadinessReport,
     ResultFormat,
@@ -632,6 +640,65 @@ class Contexts:
             retries=retries,
         )
 
+    @overload
+    def get(
+        self,
+        fhir_version: FhirVersion | str,
+        *,
+        raw: Literal[False] = False,
+        timeout: float | httpx.Timeout | None = None,
+        extra_headers: Mapping[str, str] | None = None,
+        retries: int | None = None,
+    ) -> ContextInfo: ...
+    @overload
+    def get(
+        self,
+        fhir_version: FhirVersion | str,
+        *,
+        raw: Literal[True],
+        timeout: float | httpx.Timeout | None = None,
+        extra_headers: Mapping[str, str] | None = None,
+        retries: int | None = None,
+    ) -> RawResponse: ...
+    def get(
+        self,
+        fhir_version: FhirVersion | str,
+        *,
+        raw: bool = False,
+        timeout: float | httpx.Timeout | None = None,
+        extra_headers: Mapping[str, str] | None = None,
+        retries: int | None = None,
+    ) -> ContextInfo | RawResponse:
+        """Read the committed validator contexts of a FHIR version.
+
+        Returns the included keys and one entry per context, from shared storage, so every
+        instance gives the same answer. A supported but disabled FHIR version is a result with
+        ``active=False``. Needs service 1.1.0 or later and an ADMIN key.
+
+        Args:
+            fhir_version: FHIR version (``FhirVersion`` or e.g. ``"R4"``).
+            raw: Return the unparsed ``RawResponse``.
+            timeout: Per-call timeout; ``None`` uses the client's.
+            extra_headers: Extra headers for this call.
+            retries: Retries for this call (429/503, connection failures); default
+                ``max_retries``.
+
+        Returns:
+            ``ContextInfo`` (or ``RawResponse``).
+
+        Raises:
+            InputError: ``fhir_version`` is not a known FHIR version; nothing was sent.
+        """
+        spec = build_get_contexts(fhir_version)
+        return self._send(
+            spec,
+            parse_context_info,
+            raw=raw,
+            timeout=timeout,
+            extra_headers=extra_headers,
+            retries=retries,
+        )
+
 
 class Packages:
     """IG package operations: ``client.packages``."""
@@ -928,6 +995,122 @@ class Packages:
         )
         spec = build_files(name, version)
         return self._send(spec, parse_files, raw=raw, timeout=timeout, extra_headers=extra_headers)
+
+    @overload
+    def list(
+        self,
+        *,
+        raw: Literal[False] = False,
+        timeout: float | httpx.Timeout | None = None,
+        extra_headers: Mapping[str, str] | None = None,
+        retries: int | None = None,
+    ) -> PackageList: ...
+    @overload
+    def list(
+        self,
+        *,
+        raw: Literal[True],
+        timeout: float | httpx.Timeout | None = None,
+        extra_headers: Mapping[str, str] | None = None,
+        retries: int | None = None,
+    ) -> RawResponse: ...
+    def list(
+        self,
+        *,
+        raw: bool = False,
+        timeout: float | httpx.Timeout | None = None,
+        extra_headers: Mapping[str, str] | None = None,
+        retries: int | None = None,
+    ) -> PackageList | RawResponse:
+        """List the stored IG packages the caller may see.
+
+        The caller's organisation's packages plus every shareable one (the system organisation
+        sees all), ordered by name, then version. Needs service 1.1.0 or later and an ADMIN key.
+
+        Args:
+            raw: Return the unparsed ``RawResponse``.
+            timeout: Per-call timeout; ``None`` uses the client's.
+            extra_headers: Extra headers for this call.
+            retries: Retries for this call (429/503, connection failures); default
+                ``max_retries``.
+
+        Returns:
+            ``PackageList`` (or ``RawResponse``).
+        """
+        spec = build_list_packages()
+        return self._send(
+            spec,
+            parse_package_list,
+            raw=raw,
+            timeout=timeout,
+            extra_headers=extra_headers,
+            retries=retries,
+        )
+
+    @overload
+    def delete(
+        self,
+        name: str,
+        version: str,
+        *,
+        raw: Literal[False] = False,
+        timeout: float | httpx.Timeout | None = None,
+        extra_headers: Mapping[str, str] | None = None,
+        retries: int | None = None,
+    ) -> None: ...
+    @overload
+    def delete(
+        self,
+        name: str,
+        version: str,
+        *,
+        raw: Literal[True],
+        timeout: float | httpx.Timeout | None = None,
+        extra_headers: Mapping[str, str] | None = None,
+        retries: int | None = None,
+    ) -> RawResponse: ...
+    def delete(
+        self,
+        name: str,
+        version: str,
+        *,
+        raw: bool = False,
+        timeout: float | httpx.Timeout | None = None,
+        extra_headers: Mapping[str, str] | None = None,
+        retries: int | None = None,
+    ) -> RawResponse | None:
+        """Delete one stored IG package version that no validator context uses.
+
+        Deletes exactly ``name#version``; its dependencies and other versions stay stored. It is
+        refused while any context of any FHIR version includes it, has it as one of its two IGs,
+        or has it among its resolved dependencies. Never repeated after a connection failure or
+        timeout. Needs service 1.1.0 or later and an ADMIN key.
+
+        Args:
+            name: Package id.
+            version: Exact package version (no ``latest``, no series such as ``1.2.x``).
+            raw: Return the unparsed ``RawResponse``.
+            timeout: Per-call timeout; ``None`` uses the client's.
+            extra_headers: Extra headers for this call.
+            retries: Retries for this call (429/503 only); default ``admin_max_retries``.
+
+        Returns:
+            ``None`` (or ``RawResponse``).
+
+        Raises:
+            InputError: empty name or version, ``latest`` or a series; nothing was sent.
+            PackageInUseError: a context still uses the package (``.used_by`` names them).
+            NotFoundError: not stored, or owned by another organisation.
+        """
+        spec = build_delete_package(name, version)
+        return self._send(
+            spec,
+            parse_empty,
+            raw=raw,
+            timeout=timeout,
+            extra_headers=extra_headers,
+            retries=retries,
+        )
 
 
 class Health:

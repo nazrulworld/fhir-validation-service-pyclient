@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from fvs_client import (
@@ -12,6 +14,8 @@ from fvs_client import (
     DependencyConflictError,
     InvalidResourceError,
     NotFoundError,
+    PackageInUseError,
+    PackageUser,
     PermissionDeniedError,
     Problem,
     ProblemType,
@@ -43,6 +47,7 @@ EXPECTED_CLASS: dict[str, type[APIError]] = {
     "not-acceptable": BadRequestError,
     "conflict": ConflictError,
     "alias-conflict": ConflictError,
+    "package-in-use": PackageInUseError,
     "package-too-large": BadRequestError,
     "payload-too-large": BadRequestError,
     "unsupported-media-type": BadRequestError,
@@ -63,8 +68,8 @@ def _raw(status: int, body: bytes, headers: dict[str, str] | None = None) -> obj
     return build_raw(status, hdrs, body, build_meta(status, hdrs, 0.0, 1))
 
 
-def test_catalogue_has_all_27_types() -> None:
-    assert len(ProblemType) == 27
+def test_catalogue_has_all_28_types() -> None:
+    assert len(ProblemType) == 28
     assert sorted(p.value for p in ProblemType) == problem_names()
     assert set(EXPECTED_CLASS) == {p.value for p in ProblemType}
 
@@ -223,3 +228,76 @@ def test_correlation_id_used_when_header_missing() -> None:
     )
     err = error_for(raw)
     assert err.request_id == "corr-0011"
+
+
+# --------------------------------------------------------------------------- package-in-use (002)
+
+
+def test_package_in_use_parses_used_by() -> None:
+    problem = parse_problem(PROBLEM_JSON, load("problems/package-in-use.json"))
+    assert problem is not None
+    assert problem.type is ProblemType.PACKAGE_IN_USE
+    assert problem.used_by == (
+        PackageUser(fhir_version="R4", context="hl7.fhir.uv.ips#1.1.0"),
+        PackageUser(fhir_version="R5", context="a.ig#1.0.0|hl7.fhir.uv.ips#1.1.0"),
+    )
+    assert "usedBy" not in problem.extensions
+
+
+@pytest.mark.parametrize(
+    "used_by",
+    [None, "R4", 3, {"fhirVersion": "R4"}, ["x", 1, None]],
+    ids=["null", "string", "number", "object", "non-object-items"],
+)
+def test_package_in_use_tolerates_odd_used_by(used_by: object) -> None:
+    body = load_json("problems/package-in-use.json")
+    body["usedBy"] = used_by
+    problem = parse_problem(PROBLEM_JSON, json.dumps(body).encode())
+    assert problem is not None
+    assert problem.used_by == ()
+
+
+def test_package_in_use_missing_fields_become_empty() -> None:
+    body = load_json("problems/package-in-use.json")
+    body["usedBy"] = [{"context": "a#1"}, {"fhirVersion": "R4"}, "skip"]
+    del body["detail"]
+    problem = parse_problem(PROBLEM_JSON, json.dumps(body).encode())
+    assert problem is not None
+    assert problem.used_by == (
+        PackageUser(fhir_version="", context="a#1"),
+        PackageUser(fhir_version="R4", context=""),
+    )
+
+
+def test_problem_without_used_by_defaults_to_empty() -> None:
+    problem = parse_problem(PROBLEM_JSON, load("problems/conflict.json"))
+    assert problem is not None
+    assert problem.used_by == ()
+
+
+@pytest.mark.parametrize("name", ["conflict", "alias-conflict"])
+def test_other_409_problems_stay_plain_conflict(name: str) -> None:
+    err = error_for(_raw(409, load(f"problems/{name}.json")))  # type: ignore[arg-type]
+    assert type(err) is ConflictError
+
+
+def test_409_without_problem_is_plain_conflict() -> None:
+    err = error_for(_raw(409, b"<html>conflict</html>", {"content-type": "text/html"}))  # type: ignore[arg-type]
+    assert type(err) is ConflictError
+
+
+def test_package_in_use_error_exposes_used_by() -> None:
+    err = error_for(_raw(409, load("problems/package-in-use.json")))  # type: ignore[arg-type]
+    assert isinstance(err, PackageInUseError)
+    assert isinstance(err, ConflictError)
+    assert [(u.fhir_version, u.context) for u in err.used_by] == [
+        ("R4", "hl7.fhir.uv.ips#1.1.0"),
+        ("R5", "a.ig#1.0.0|hl7.fhir.uv.ips#1.1.0"),
+    ]
+
+
+def test_package_in_use_error_without_problem() -> None:
+    raw = _raw(409, b"", {"content-type": "text/plain"})
+    err = PackageInUseError(raw)  # type: ignore[arg-type]
+    assert err.used_by == ()
+    assert issubclass(PackageInUseError, ConflictError)

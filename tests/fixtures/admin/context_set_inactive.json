@@ -1,0 +1,14 @@
+{
+  "fhirVersion": "R5",
+  "revision": 3,
+  "active": false,
+  "included": ["hl7.fhir.uv.ips#2.0.0"],
+  "contexts": [
+    {
+      "key": "hl7.fhir.uv.ips#2.0.0",
+      "aliases": [],
+      "active": false,
+      "inactiveReason": "fhir-version-disabled"
+    }
+  ]
+}
