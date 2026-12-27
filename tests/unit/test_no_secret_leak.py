@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from fvs_client import AccessChange, Client, FVSError, InputError
+from fvs_client import AccessChange, Client, FVSError, InputError, PackageInUseError
 from tests.conftest import ClientFactory, MockRouter
 from tests.fixtures import load
 
@@ -92,3 +92,23 @@ def test_key_cannot_be_passed_through_extra_headers(
         )
     assert SECRET not in str(info.value)
     assert mock_router.requests == []
+
+
+def test_package_in_use_error_never_leaks(
+    make_client: ClientFactory, mock_router: MockRouter
+) -> None:
+    mock_router.add(
+        "DELETE",
+        "/R4/validator",
+        409,
+        content=load("problems/package-in-use.json"),
+        content_type="application/problem+json",
+    )
+    client = make_client(api_key=SECRET, retries=0)
+    with pytest.raises(PackageInUseError) as info:
+        client.contexts.exclude("R4", "a.ig#1.0.0")
+    err = info.value
+    assert err.problem is not None
+    seen = [str(err), repr(err), repr(err.used_by), str(err.problem.to_dict()), repr(err.response)]
+    assert mock_router.last.headers["Authorization"] == f"Bearer {SECRET}"
+    assert [s for s in seen if SECRET in s] == []

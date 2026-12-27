@@ -40,6 +40,8 @@ __all__ = [
     "PackageAccessResult",
     "PackageDependencies",
     "PackageFiles",
+    "PackageSource",
+    "PackageUser",
     "Problem",
     "ProblemType",
     "RateLimitInfo",
@@ -156,7 +158,7 @@ def _problem_short_name(type_uri: str) -> str:
 
 
 class ProblemType(enum.StrEnum):
-    """Every problem type the FHIR Validation Service 1.0 documents (by short name)."""
+    """Every problem type the FHIR Validation Service 1.0 and 1.1 document (by short name)."""
 
     INVALID_REQUEST = "invalid-request"
     INVALID_RESOURCE = "invalid-resource"
@@ -173,6 +175,7 @@ class ProblemType(enum.StrEnum):
     NOT_ACCEPTABLE = "not-acceptable"
     CONFLICT = "conflict"
     ALIAS_CONFLICT = "alias-conflict"
+    PACKAGE_IN_USE = "package-in-use"
     PACKAGE_TOO_LARGE = "package-too-large"
     PAYLOAD_TOO_LARGE = "payload-too-large"
     UNSUPPORTED_MEDIA_TYPE = "unsupported-media-type"
@@ -334,6 +337,19 @@ class ValidationIssue(_ToDictMixin):
 
 
 @_model
+class PackageUser(_ToDictMixin):
+    """A validator context that still uses a package (from a refused ``packages.delete``).
+
+    Attributes:
+        fhir_version: FHIR version of the context (``fhirVersion``).
+        context: The context key: ``name#version``, or ``A#a|B#b`` for a two-IG context.
+    """
+
+    fhir_version: str
+    context: str
+
+
+@_model
 class Problem(_ToDictMixin):
     """An RFC 9457 problem document sent with an error response.
 
@@ -350,6 +366,7 @@ class Problem(_ToDictMixin):
         scope: Which limit was reached (``rate-limited`` only).
         limit: The per-minute limit that was reached (``rate-limited`` only).
         retry_after_seconds: Seconds to wait (``rate-limited`` only).
+        used_by: Contexts still using the package (``package-in-use`` only, service 1.1).
         extensions: Any other members of the problem document.
     """
 
@@ -365,6 +382,7 @@ class Problem(_ToDictMixin):
     scope: RateLimitScope | str | None = None
     limit: int | None = None
     retry_after_seconds: int | None = None
+    used_by: tuple[PackageUser, ...] = ()
     extensions: Mapping[str, Any] = dataclasses.field(default_factory=dict[str, Any])
 
 
@@ -994,6 +1012,17 @@ class AllowlistSource(enum.StrEnum):
     REGISTRY = "registry"
     STORED_REGISTRY = "stored-registry"
     BUILT_IN = "built-in"
+
+
+class PackageSource(enum.StrEnum):
+    """How a stored IG package got into the service (``packages.list()``, service 1.1)."""
+
+    DOWNLOADED = "downloaded"
+    """Fetched from a package registry or an approved URL."""
+    UPLOADED = "uploaded"
+    """Uploaded as an archive."""
+    UNKNOWN = "unknown"
+    """Stored before the service recorded the origin."""
 
 
 class ContextState(enum.StrEnum):

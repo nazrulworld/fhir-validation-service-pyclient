@@ -16,6 +16,7 @@ Every error derives from :class:`FVSError`::
         ├── PermissionDeniedError             # 403
         ├── NotFoundError                     # 404
         ├── ConflictError                     # 409
+        │   └── PackageInUseError             # 409 package-in-use (.used_by)
         ├── RateLimitError                    # 429 (.scope .limit .retry_after)
         ├── ServiceUnavailableError           # 503 (.retry_after)
         └── ServerError                       # 500, other 5xx, unexpected statuses
@@ -31,6 +32,7 @@ from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from fvs_client.models import (
+        PackageUser,
         Problem,
         ProblemType,
         RateLimitScope,
@@ -51,6 +53,7 @@ __all__ = [
     "InputError",
     "InvalidResourceError",
     "NotFoundError",
+    "PackageInUseError",
     "PermissionDeniedError",
     "RateLimitError",
     "ServerError",
@@ -206,7 +209,19 @@ class NotFoundError(APIError):
 
 
 class ConflictError(APIError):
-    """409 ``conflict`` / ``alias-conflict``."""
+    """409 ``conflict`` / ``alias-conflict`` (and ``package-in-use``, see ``PackageInUseError``)."""
+
+
+class PackageInUseError(ConflictError):
+    """409 ``package-in-use``: a validator context still uses the package; nothing was deleted.
+
+    Raised by ``packages.delete``. Exclude every context in ``used_by`` first, then retry.
+    """
+
+    @property
+    def used_by(self) -> tuple[PackageUser, ...]:
+        """Every context (FHIR version and key) that still uses the package."""
+        return self.problem.used_by if self.problem is not None else ()
 
 
 class RateLimitError(APIError):

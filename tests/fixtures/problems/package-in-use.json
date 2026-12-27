@@ -1,0 +1,11 @@
+{
+  "type": "https://nazrulworld.github.io/fhir-validation-service/problems/package-in-use",
+  "title": "Package in use",
+  "status": 409,
+  "correlationId": "corr-0028",
+  "detail": "hl7.fhir.uv.ips#1.1.0 is still used by 2 validator contexts",
+  "usedBy": [
+    {"fhirVersion": "R4", "context": "hl7.fhir.uv.ips#1.1.0"},
+    {"fhirVersion": "R5", "context": "a.ig#1.0.0|hl7.fhir.uv.ips#1.1.0"}
+  ]
+}
