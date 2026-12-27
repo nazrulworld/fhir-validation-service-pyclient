@@ -15,6 +15,8 @@ def _check_sync(c: Client) -> None:  # pragma: no cover - type-checked only
     assert_type(c.packages.list(raw=True), RawResponse)
     assert_type(c.contexts.get("R4"), ContextInfo)
     assert_type(c.contexts.get("R4", raw=True), RawResponse)
+    # The raw=False delete returns None; mypy forbids using that value ([func-returns-value]).
+    assert_type(c.packages.delete("a", "1.0.0", raw=True), RawResponse)
 
 
 async def _check_async(c: AsyncClient) -> None:  # pragma: no cover - type-checked only
@@ -22,6 +24,7 @@ async def _check_async(c: AsyncClient) -> None:  # pragma: no cover - type-check
     assert_type(await c.packages.list(raw=True), RawResponse)
     assert_type(await c.contexts.get("R4"), ContextInfo)
     assert_type(await c.contexts.get("R4", raw=True), RawResponse)
+    assert_type(await c.packages.delete("a", "1.0.0", raw=True), RawResponse)
 
 
 def test_module_imports() -> None:

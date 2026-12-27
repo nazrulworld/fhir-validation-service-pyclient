@@ -15,6 +15,7 @@ from fvs_client._config import Settings
 from fvs_client._inputs import (
     Resource,
     check_exact_ig,
+    check_exact_version,
     check_include_ig,
     check_register_args,
     prepare_resource,
@@ -35,6 +36,7 @@ __all__ = [
     "MultipartFile",
     "RequestSpec",
     "build_context_update",
+    "build_delete_package",
     "build_dependencies",
     "build_exclude",
     "build_files",
@@ -278,6 +280,12 @@ def build_package_update(name: str, version: str, change: AccessChange) -> Reque
 def build_list_packages() -> RequestSpec:
     """``GET /igs`` (needs service 1.1; a read, so ``is_admin`` stays False)."""
     return RequestSpec(method="GET", path="/igs")
+
+
+def build_delete_package(name: str, version: str) -> RequestSpec:
+    """``DELETE /igs/{name}/{version}`` (exact version; needs service 1.1)."""
+    check_exact_version(name, version)
+    return RequestSpec(method="DELETE", path=_package_path(name, version), is_admin=True)
 
 
 def build_dependencies(name: str, version: str) -> RequestSpec:

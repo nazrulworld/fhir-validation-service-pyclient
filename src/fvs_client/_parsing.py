@@ -380,6 +380,11 @@ def parse_package_access(raw: RawResponse) -> PackageAccessResult:
     )
 
 
+def parse_empty(raw: RawResponse) -> None:
+    """Successful response with no result (204); any body is ignored."""
+    return None
+
+
 def parse_dependencies(raw: RawResponse) -> PackageDependencies:
     """Parse the dependencies graph response."""
     data = json_object(raw)

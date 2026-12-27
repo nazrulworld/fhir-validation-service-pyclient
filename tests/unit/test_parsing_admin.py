@@ -31,6 +31,7 @@ from fvs_client._parsing import (
     parse_context_access,
     parse_context_info,
     parse_dependencies,
+    parse_empty,
     parse_exclude,
     parse_files,
     parse_ig_package,
@@ -300,3 +301,11 @@ def test_context_info_empty() -> None:
 def test_context_info_rejects_non_object_body() -> None:
     with pytest.raises(ServerError):
         parse_context_info(_raw_json(["R4"]))
+
+
+def test_parse_empty_ignores_any_body() -> None:
+    h: dict[str, str] = {}
+    # Returns None (mypy forbids using that value); the point is that no body raises.
+    parse_empty(build_raw(204, h, b"", build_meta(204, h, 0.0, 1)))
+    parse_empty(_raw_json({"deleted": True}))
+    parse_empty(_raw_json(["not", "an", "object"]))

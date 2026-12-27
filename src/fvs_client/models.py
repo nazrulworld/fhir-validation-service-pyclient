@@ -487,6 +487,16 @@ def _check_http_base_url(value: str, what: str) -> str:
     return value
 
 
+def _is_series(version: str) -> bool:
+    """True for a version series such as ``1.2.x`` (any ``x``/``X`` segment)."""
+    return any(p in ("x", "X") for p in version.split("."))
+
+
+def _is_exact(version: str) -> bool:
+    """True for an exact version: not ``latest`` and not a series."""
+    return version != "latest" and not _is_series(version)
+
+
 def _bad_ig_token(value: str) -> bool:
     return not value or any(c.isspace() or c in _FORBIDDEN_IG_CHARS for c in value)
 
@@ -527,12 +537,12 @@ class IgRef(_ToDictMixin):
     @property
     def is_series(self) -> bool:
         """True for a version series such as ``1.2.x``."""
-        return self.version is not None and any(p in ("x", "X") for p in self.version.split("."))
+        return self.version is not None and _is_series(self.version)
 
     @property
     def is_exact(self) -> bool:
         """True for an exact version (not ``None``, ``latest`` or a series)."""
-        return self.version is not None and self.version != "latest" and not self.is_series
+        return self.version is not None and _is_exact(self.version)
 
     def __str__(self) -> str:
         return self.name if self.version is None else f"{self.name}#{self.version}"

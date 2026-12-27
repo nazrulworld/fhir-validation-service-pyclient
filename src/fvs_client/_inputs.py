@@ -24,6 +24,7 @@ from fvs_client.models import (
     ResultFormat,
     TerminologyMode,
     ValidationOptions,
+    _is_exact,  # pyright: ignore[reportPrivateUsage]
     _render_ig,  # pyright: ignore[reportPrivateUsage]
 )
 
@@ -223,6 +224,24 @@ def check_include_ig(ig: IgInput) -> tuple[IgRef, ...]:
     if len(refs) == 2 and refs[0].name == refs[1].name:
         raise InputError("The two IGs of a two-IG context must be different packages")
     return tuple(_check_series(r) for r in refs)
+
+
+def check_exact_version(name: str, version: str) -> None:
+    """Rules of ``packages.delete``: a non-empty name and an exact version.
+
+    The 1.1.0 contract documents the version as "an exact version; no ``latest`` and no series
+    such as ``1.2.x``". Other characters are percent-encoded in the path, not rejected.
+
+    Raises:
+        InputError: an empty name or version, ``latest``, or a version series.
+    """
+    if not name or not version:
+        raise InputError("Package name and version must not be empty")
+    if not _is_exact(version):
+        raise InputError(
+            "version must be an exact version; 'latest' and version series (e.g. 1.2.x) are not "
+            "allowed here"
+        )
 
 
 def check_exact_ig(ig: IgInput) -> str:

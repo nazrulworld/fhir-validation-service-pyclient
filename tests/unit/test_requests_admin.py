@@ -12,6 +12,7 @@ from fvs_client import AccessChange, FhirVersion, IgRef, InputError, Terminology
 from fvs_client._requests import (
     RequestSpec,
     build_context_update,
+    build_delete_package,
     build_dependencies,
     build_exclude,
     build_files,
@@ -158,3 +159,32 @@ def test_get_contexts(version: FhirVersion | str) -> None:
 def test_get_contexts_rejects_unknown_version() -> None:
     with pytest.raises(InputError):
         build_get_contexts("R6")
+
+
+def test_delete_package() -> None:
+    spec = build_delete_package("hl7.fhir.uv.ips", "1.1.0")
+    assert (spec.method, spec.path, spec.is_admin) == ("DELETE", "/igs/hl7.fhir.uv.ips/1.1.0", True)
+    assert spec.json is None
+    assert dict(spec.params) == {}
+
+
+@pytest.mark.parametrize(
+    ("name", "version", "path"),
+    [
+        ("a/b", "1.0.0", "/igs/a%2Fb/1.0.0"),
+        ("a#b", "1.0.0", "/igs/a%23b/1.0.0"),
+        ("a|b", "1.0.0", "/igs/a%7Cb/1.0.0"),
+        ("a b", "1.0.0", "/igs/a%20b/1.0.0"),
+        ("a%b", "1.0.0+x", "/igs/a%25b/1.0.0%2Bx"),
+    ],
+)
+def test_delete_package_encodes_segments(name: str, version: str, path: str) -> None:
+    assert build_delete_package(name, version).path == path
+
+
+@pytest.mark.parametrize(
+    ("name", "version"), [("", "1.0.0"), ("a.ig", ""), ("a.ig", "latest"), ("a.ig", "1.2.x")]
+)
+def test_delete_package_rejects_locally(name: str, version: str) -> None:
+    with pytest.raises(InputError):
+        build_delete_package(name, version)

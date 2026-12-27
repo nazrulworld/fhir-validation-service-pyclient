@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 
+import httpx
 import pytest
 
 from fvs_client import (
@@ -16,10 +17,13 @@ from fvs_client import (
     AuthenticationError,
     BadRequestError,
     Client,
+    ConflictError,
     ContextInfo,
     FhirVersion,
+    FVSConnectionError,
     InputError,
     NotFoundError,
+    PackageInUseError,
     PackageList,
     PackageSource,
     PermissionDeniedError,
@@ -204,3 +208,116 @@ def test_us2_8_errors(
     _problem(mock_router, "GET", "/R4/validator", status, name)
     with pytest.raises(cls):
         client.contexts.get("R4", retries=0)
+
+
+# --------------------------------------------------------------------------- US3 packages.delete
+
+DELETE_PATH = "/igs/hl7.fhir.uv.ips/1.1.0"
+
+
+def _delete(client: Client, **kwargs: object) -> object:
+    return client.packages.delete("hl7.fhir.uv.ips", "1.1.0", **kwargs)  # type: ignore[call-overload]
+
+
+def test_us3_1_delete_returns_none(client: Client, mock_router: MockRouter) -> None:
+    mock_router.add("DELETE", DELETE_PATH, 204)
+    assert client.packages.delete("hl7.fhir.uv.ips", "1.1.0") is None
+    assert (mock_router.last.method, mock_router.last.url.path) == ("DELETE", DELETE_PATH)
+
+
+def test_us3_2_package_in_use(client: Client, mock_router: MockRouter) -> None:
+    _problem(mock_router, "DELETE", DELETE_PATH, 409, "package-in-use")
+    with pytest.raises(PackageInUseError) as info:
+        _delete(client)
+    assert [(u.fhir_version, u.context) for u in info.value.used_by] == [
+        ("R4", "hl7.fhir.uv.ips#1.1.0"),
+        ("R5", "a.ig#1.0.0|hl7.fhir.uv.ips#1.1.0"),
+    ]
+    with pytest.raises(ConflictError):  # existing handlers still catch it
+        _delete(client)
+
+
+def test_us3_3_other_conflict_is_plain(client: Client, mock_router: MockRouter) -> None:
+    _problem(mock_router, "DELETE", DELETE_PATH, 409, "conflict")
+    with pytest.raises(ConflictError) as info:
+        _delete(client)
+    assert not isinstance(info.value, PackageInUseError)
+
+
+def test_us3_4_not_stored(client: Client, mock_router: MockRouter) -> None:
+    _problem(mock_router, "DELETE", DELETE_PATH, 404, "package-not-found")
+    with pytest.raises(NotFoundError):
+        _delete(client)
+
+
+def test_us3_5_service_rejects_version(client: Client, mock_router: MockRouter) -> None:
+    _problem(mock_router, "DELETE", DELETE_PATH, 400, "invalid-request")
+    with pytest.raises(BadRequestError):
+        _delete(client)
+
+
+@pytest.mark.parametrize("version", ["latest", "1.2.x"])
+def test_us3_6_non_exact_version_rejected_locally(
+    client: Client, mock_router: MockRouter, version: str
+) -> None:
+    with pytest.raises(InputError):
+        client.packages.delete("x", version)
+    assert mock_router.requests == []
+
+
+def test_us3_7_old_service_answers_method_not_allowed(
+    client: Client, mock_router: MockRouter
+) -> None:
+    _problem(mock_router, "DELETE", DELETE_PATH, 405, "method-not-allowed")
+    with pytest.raises(BadRequestError) as info:
+        _delete(client)
+    assert info.value.problem_type == ProblemType.METHOD_NOT_ALLOWED
+
+
+def test_us3_8_never_repeated_after_connection_failure(
+    client: Client, mock_router: MockRouter
+) -> None:
+    mock_router.add("DELETE", DELETE_PATH, exc=httpx.ConnectError("refused"))
+    with pytest.raises(FVSConnectionError):
+        _delete(client, retries=3)
+    assert len(mock_router.requests) == 1
+
+
+def test_us3_9_retried_after_503(
+    client: Client, mock_router: MockRouter, sleeps: list[float]
+) -> None:
+    _problem(mock_router, "DELETE", DELETE_PATH, 503, "not-ready")
+    mock_router.add("DELETE", DELETE_PATH, 204)
+    assert _delete(client, retries=1) is None
+    assert len(mock_router.requests) == 2
+    assert len(sleeps) == 1
+
+
+def test_us3_10_raw(client: Client, mock_router: MockRouter) -> None:
+    mock_router.add("DELETE", DELETE_PATH, 204)
+    raw = client.packages.delete("hl7.fhir.uv.ips", "1.1.0", raw=True)
+    assert isinstance(raw, RawResponse)
+    assert raw.status_code == 204
+
+
+@pytest.mark.parametrize(
+    ("status", "name", "cls"),
+    [
+        (401, "unauthorized", AuthenticationError),
+        (403, "forbidden", PermissionDeniedError),
+        (500, "internal-error", ServerError),
+        (503, "not-ready", ServiceUnavailableError),
+    ],
+)
+def test_us3_11_errors(
+    client: Client, mock_router: MockRouter, status: int, name: str, cls: type[APIError]
+) -> None:
+    _problem(mock_router, "DELETE", DELETE_PATH, status, name)
+    with pytest.raises(cls):
+        _delete(client, retries=0)
+
+
+def test_us3_12_path_is_encoded_on_the_wire(client: Client, mock_router: MockRouter) -> None:
+    mock_router.add("DELETE", "/igs/a/b/1.0.0", 204)  # MockRouter matches the decoded path
+    client.packages.delete("a/b", "1.0.0", raw=True)
+    assert mock_router.last.url.raw_path == b"/igs/a%2Fb/1.0.0"

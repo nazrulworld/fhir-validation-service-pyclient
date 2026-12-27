@@ -34,6 +34,7 @@ OPERATIONS: list[tuple[str, str, Callable[[Client], Any]]] = [
     ),
     ("GET", "/igs", lambda c: c.packages.list()),
     ("GET", "/R4/validator", lambda c: c.contexts.get("R4")),
+    ("DELETE", "/igs/a.ig/1.0.0", lambda c: c.packages.delete("a.ig", "1.0.0")),
     ("GET", "/igs/a.ig/1.0.0/dependencies", lambda c: c.packages.dependencies("a.ig", "1.0.0")),
     ("GET", "/igs/a.ig/1.0.0/conformance", lambda c: c.packages.files("a.ig", "1.0.0")),
     ("GET", "/health", lambda c: c.health.check()),
@@ -71,7 +72,9 @@ def test_key_never_leaks(  # noqa: PLR0917 - parametrised
         warnings.simplefilter("ignore", DeprecationWarning)
         try:
             result = call(client)
-            seen += [repr(result), str(result.to_dict())]
+            seen.append(repr(result))
+            if result is not None:  # packages.delete returns None
+                seen.append(str(result.to_dict()))
         except FVSError as err:
             seen += [str(err), repr(err), repr(err.args)]
             response = getattr(err, "response", None)
