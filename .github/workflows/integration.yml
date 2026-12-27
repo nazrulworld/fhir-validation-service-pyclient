@@ -12,10 +12,16 @@ permissions:
 
 jobs:
   integration:
+    name: integration (FVS ${{ matrix.fvs }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # Every service version this SDK supports (README, fvs_client.SUPPORTED_API).
+        fvs: ["1.0.0", "1.1.0"]
     env:
-      FVS_TAG: "1.0.0"
+      FVS_TAG: ${{ matrix.fvs }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -23,7 +29,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: nazrulworld/fhir-validation-service
-          ref: v1.0.0
+          ref: v${{ matrix.fvs }}
           path: fvs
       - name: Write service .env (repository secrets, or generated keys)
         working-directory: fvs
@@ -39,14 +45,24 @@ jobs:
           sed -i -e "s|^PG_PASSWORD=.*|PG_PASSWORD=${PG}|" \
                  -e "s|^FV_PG_PASSWORD=.*|FV_PG_PASSWORD=${PG}|" \
                  -e "s|^FV_ADMIN_API_KEY=.*|FV_ADMIN_API_KEY=${ADMIN}|" \
-                 -e "s|^FV_VALIDATOR_API_KEY=.*|FV_VALIDATOR_API_KEY=${VALIDATOR}|" .env
+                 -e "s|^FV_VALIDATOR_API_KEY=.*|FV_VALIDATOR_API_KEY=${VALIDATOR}|" \
+                 -e "s|^FV_TAG=.*|FV_TAG=${FVS_TAG}|" .env
+          # compose.yaml runs ghcr.io/...:${FV_TAG:-latest}; without this line CI ran `latest`.
+          grep -qx "FV_TAG=${FVS_TAG}" .env
           echo "::add-mask::${ADMIN}"
           echo "::add-mask::${VALIDATOR}"
           echo "FVS_IT_ADMIN_API_KEY=${ADMIN}" >> "$GITHUB_ENV"
           echo "FVS_IT_API_KEY=${VALIDATOR}" >> "$GITHUB_ENV"
+          echo "FVS_IT_SERVICE_API=${FVS_TAG%.*}" >> "$GITHUB_ENV"
       - name: Start FHIR Validation Service
         working-directory: fvs
         run: docker compose up -d --wait
+      - name: Check the service image tag
+        working-directory: fvs
+        run: |
+          docker compose images
+          docker compose images --format json | jq -e --arg tag "${FVS_TAG}" \
+            'any(.[]; (.Repository | endswith("fhir-validation-service")) and .Tag == $tag)'
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           python-version: "3.12"

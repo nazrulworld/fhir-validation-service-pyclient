@@ -321,3 +321,54 @@ def test_us3_12_path_is_encoded_on_the_wire(client: Client, mock_router: MockRou
     mock_router.add("DELETE", "/igs/a/b/1.0.0", 204)  # MockRouter matches the decoded path
     client.packages.delete("a/b", "1.0.0", raw=True)
     assert mock_router.last.url.raw_path == b"/igs/a%2Fb/1.0.0"
+
+
+# --------------------------------------------------------------------------- US4 round trip
+
+
+def test_us4_round_trip(client: Client, mock_router: MockRouter) -> None:
+    """Issue #22 acceptance: register → … → delete succeeds → list no longer shows it."""
+    key = "hl7.fhir.uv.ips#1.1.0"
+    listed = load_json("admin/package_list.json")
+    unlisted = {"packages": [p for p in listed["packages"] if p["name"] != "hl7.fhir.uv.ips"]}
+    included = load_json("admin/context_set.json")
+    excluded = {
+        **included,
+        "revision": 8,
+        "included": [k for k in included["included"] if k != key],
+        "contexts": [c for c in included["contexts"] if c["key"] != key],
+    }
+    mock_router.add("POST", "/igs/register", json=load_json("admin/ig_registration.json"))
+    mock_router.add("POST", "/R4/validator", json=load_json("admin/include_single.json"))
+    mock_router.add("GET", "/igs", json=listed).add("GET", "/igs", json=unlisted)
+    mock_router.add("GET", "/R4/validator", json=included)
+    mock_router.add("GET", "/R4/validator", json=excluded)
+    _problem(mock_router, "DELETE", DELETE_PATH, 409, "package-in-use")
+    mock_router.add("DELETE", DELETE_PATH, 204)
+    mock_router.add("DELETE", "/R4/validator", json=load_json("admin/exclude.json"))
+
+    reg = client.packages.register("hl7.fhir.uv.ips", "1.1.0")
+    assert (reg.name, reg.version) == ("hl7.fhir.uv.ips", "1.1.0")
+    inc = client.contexts.include("R4", key)
+    assert inc.key == key
+    assert ("hl7.fhir.uv.ips", "1.1.0") in [(p.name, p.version) for p in client.packages.list()]
+    assert key in client.contexts.get("R4").included
+    with pytest.raises(PackageInUseError) as info:
+        client.packages.delete("hl7.fhir.uv.ips", "1.1.0")
+    assert ("R4", key) in [(u.fhir_version, u.context) for u in info.value.used_by]
+    client.contexts.exclude("R4", key)
+    assert key not in client.contexts.get("R4").included
+    assert client.packages.delete("hl7.fhir.uv.ips", "1.1.0") is None
+    assert "hl7.fhir.uv.ips" not in [p.name for p in client.packages.list()]
+
+    assert [(r.method, r.url.path) for r in mock_router.requests] == [
+        ("POST", "/igs/register"),
+        ("POST", "/R4/validator"),
+        ("GET", "/igs"),
+        ("GET", "/R4/validator"),
+        ("DELETE", DELETE_PATH),
+        ("DELETE", "/R4/validator"),
+        ("GET", "/R4/validator"),
+        ("DELETE", DELETE_PATH),
+        ("GET", "/igs"),
+    ]
