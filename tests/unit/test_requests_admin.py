@@ -164,6 +164,8 @@ def test_get_contexts_rejects_unknown_version() -> None:
 def test_delete_package() -> None:
     spec = build_delete_package("hl7.fhir.uv.ips", "1.1.0")
     assert (spec.method, spec.path, spec.is_admin) == ("DELETE", "/igs/hl7.fhir.uv.ips/1.1.0", True)
+    # No success body, errors are problem+json: Accept: application/json gets a 406 from FVS 1.1.
+    assert spec.accept == "application/problem+json"
     assert spec.json is None
     assert dict(spec.params) == {}
 

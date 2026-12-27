@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+import yaml
 from openapi_core import Config, OpenAPI
 from openapi_core.testing import MockRequest, MockResponse
 
@@ -71,3 +72,41 @@ def check_response(
         body, status_code=status, headers=headers or {}, content_type=content_type
     )
     openapi().validate_response(to_mock_request(request), response)
+
+
+@cache
+def _document() -> dict[str, Any]:
+    loaded: dict[str, Any] = yaml.safe_load(SNAPSHOT.read_text(encoding="utf-8"))
+    return loaded
+
+
+def response_media_types(operation_id: str) -> frozenset[str]:
+    """Every media type any response of ``operation_id`` may carry (``$ref``s resolved)."""
+    doc = _document()
+    shared: dict[str, Any] = doc["components"]["responses"]
+    for item in doc["paths"].values():
+        for operation in item.values():
+            if not isinstance(operation, dict) or operation.get("operationId") != operation_id:
+                continue
+            types: set[str] = set()
+            for response in operation["responses"].values():
+                ref = response.get("$ref")
+                resolved = shared[ref.rsplit("/", 1)[-1]] if ref else response
+                types.update(resolved.get("content", {}))
+            return frozenset(types)
+    raise KeyError(operation_id)
+
+
+def check_accept(request: httpx.Request, operation_id: str) -> None:
+    """Raise if the request's ``Accept`` matches none of the operation's documented media types.
+
+    A server that negotiates strictly answers 406 otherwise (FVS 1.1 does for ``DELETE /igs``).
+    """
+    accepted = {part.split(";")[0].strip() for part in request.headers["accept"].split(",")}
+    if "*/*" in accepted:
+        return
+    documented = response_media_types(operation_id)
+    if not accepted & documented:
+        raise AssertionError(
+            f"{operation_id}: Accept {sorted(accepted)} matches none of {sorted(documented)}"
+        )

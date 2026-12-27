@@ -283,9 +283,18 @@ def build_list_packages() -> RequestSpec:
 
 
 def build_delete_package(name: str, version: str) -> RequestSpec:
-    """``DELETE /igs/{name}/{version}`` (exact version; needs service 1.1)."""
+    """``DELETE /igs/{name}/{version}`` (exact version; needs service 1.1).
+
+    The operation has no success body (204) and answers errors as problem+json, its only
+    documented media type; the service answers ``Accept: application/json`` with 406.
+    """
     check_exact_version(name, version)
-    return RequestSpec(method="DELETE", path=_package_path(name, version), is_admin=True)
+    return RequestSpec(
+        method="DELETE",
+        path=_package_path(name, version),
+        accept="application/problem+json",
+        is_admin=True,
+    )
 
 
 def build_dependencies(name: str, version: str) -> RequestSpec:

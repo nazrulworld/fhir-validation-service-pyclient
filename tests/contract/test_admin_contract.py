@@ -12,7 +12,7 @@ import pytest
 
 from fvs_client import AccessChange, APIError, Client, IgRef, TerminologySettings
 from tests.conftest import MockRouter
-from tests.contract._openapi import check_request, check_response
+from tests.contract._openapi import check_accept, check_request, check_response
 from tests.fixtures import load
 
 HOST = "http://localhost:8880"
@@ -148,6 +148,7 @@ def test_admin_request_and_response_match_contract(  # noqa: PLR0917 - parametri
     call(client)
     request = router.last
     check_request(request)
+    check_accept(request, op.split(" ", maxsplit=1)[0])
     check_response(request, 200, load(fixture), "application/json")
 
 
@@ -183,6 +184,9 @@ def test_delete_request_and_204_match_contract(admin: tuple[Client, MockRouter])
     client, router = admin
     request = _delete_request(client, router, 204, b"", "")
     check_request(request)
+    # Its only documented media type is application/problem+json; FVS 1.1 answers
+    # Accept: application/json with 406 not-acceptable.
+    check_accept(request, "igPackageApiDeleteIg")
     # A 204 has no body: only the status is checked against igPackageApiDeleteIg.
     check_response(request, 204, b"", "")
 
