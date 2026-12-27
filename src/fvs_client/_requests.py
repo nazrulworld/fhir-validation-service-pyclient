@@ -40,6 +40,7 @@ __all__ = [
     "build_files",
     "build_health",
     "build_include",
+    "build_list_packages",
     "build_liveness",
     "build_package_update",
     "build_readiness",
@@ -265,6 +266,11 @@ def build_package_update(name: str, version: str, change: AccessChange) -> Reque
     return RequestSpec(
         method="PATCH", path=_package_path(name, version), json=change.to_wire(), is_admin=True
     )
+
+
+def build_list_packages() -> RequestSpec:
+    """``GET /igs`` (needs service 1.1; a read, so ``is_admin`` stays False)."""
+    return RequestSpec(method="GET", path="/igs")
 
 
 def build_dependencies(name: str, version: str) -> RequestSpec:

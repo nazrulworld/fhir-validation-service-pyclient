@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import json
+from typing import Any
+
+import pytest
 
 from fvs_client import (
     ContextAccessResult,
@@ -13,6 +16,10 @@ from fvs_client import (
     PackageAccessResult,
     PackageDependencies,
     PackageFiles,
+    PackageInfo,
+    PackageList,
+    PackageSource,
+    ServerError,
     TerminologyMode,
 )
 from fvs_client._parsing import (
@@ -25,6 +32,7 @@ from fvs_client._parsing import (
     parse_ig_package,
     parse_include,
     parse_package_access,
+    parse_package_list,
 )
 from fvs_client.models import RawResponse
 from tests.fixtures import load, load_json
@@ -136,3 +144,87 @@ def test_to_dict_and_missing_fields() -> None:
     assert d["ig_packages"][1]["requested_version"] == "latest"
     assert d["terminology"] == {"mode": "none", "server": None}
     json.dumps(d)
+
+
+# --------------------------------------------------------------------------- 002 package admin
+
+
+def _raw_json(body: Any) -> RawResponse:
+    h = {"content-type": "application/json", "x-request-id": "r-2"}
+    return build_raw(200, h, json.dumps(body).encode(), build_meta(200, h, 0.0, 1))
+
+
+def test_package_list() -> None:
+    r = parse_package_list(_raw("admin/package_list.json"))
+    assert isinstance(r, PackageList)
+    assert r.packages == (
+        PackageInfo(
+            name="hl7.fhir.uv.ips",
+            version="1.1.0",
+            source=PackageSource.DOWNLOADED,
+            size=1048576,
+            owner="acme",
+            shareable=True,
+        ),
+        PackageInfo(
+            name="my.ig",
+            version="1.9.0",
+            source=PackageSource.UPLOADED,
+            size=2048,
+            owner="acme",
+            shareable=False,
+        ),
+        PackageInfo(
+            name="my.ig",
+            version="1.10.0",
+            source=PackageSource.UNKNOWN,
+            size=4096,
+            owner="system",
+            shareable=True,
+        ),
+    )
+    assert len(r) == 3
+    assert list(r) == list(r.packages)
+    assert r.meta.request_id == "r-1"
+    assert r.raw == load_json("admin/package_list.json")
+    assert r.to_dict()["packages"][0]["source"] == "downloaded"
+
+
+def test_package_list_keeps_service_order() -> None:
+    r = parse_package_list(_raw("admin/package_list.json"))
+    assert [p.version for p in r if p.name == "my.ig"] == ["1.9.0", "1.10.0"]
+
+
+def test_package_list_lenient_items() -> None:
+    body = {
+        "packages": [
+            {"name": "a", "version": "1.0.0", "source": "mirrored", "size": "12"},
+            {"size": 1.5, "shareable": "yes"},
+            {"name": "b", "version": "2.0.0", "size": True},
+            "not-an-object",
+            None,
+        ]
+    }
+    r = parse_package_list(_raw_json(body))
+    assert len(r) == 3
+    first, second, third = r.packages
+    assert first.source == "mirrored"
+    assert not isinstance(first.source, PackageSource)
+    assert first.size is None
+    assert (first.owner, first.shareable) == (None, None)
+    assert (second.name, second.version, second.size, second.shareable) == ("", "", None, None)
+    assert second.source is None
+    assert third.size is None
+
+
+@pytest.mark.parametrize("body", [{"packages": []}, {}, {"packages": "nope"}])
+def test_package_list_empty(body: Any) -> None:
+    r = parse_package_list(_raw_json(body))
+    assert len(r) == 0
+    assert not r
+    assert list(r) == []
+
+
+def test_package_list_rejects_non_object_body() -> None:
+    with pytest.raises(ServerError):
+        parse_package_list(_raw_json([{"name": "a"}]))

@@ -93,6 +93,13 @@ CASES: list[tuple[str, str, str, str, Callable[[Client], Any]]] = [
         lambda c: c.packages.update("hl7.fhir.uv.ips", "1.1.0", AccessChange(shareable=False)),
     ),
     (
+        "igPackageApiListIgs",
+        "GET",
+        "/igs",
+        "admin/package_list.json",
+        lambda c: c.packages.list(),
+    ),
+    (
         "igPackageApiGetDependenciesGraph",
         "GET",
         "/igs/hl7.fhir.uv.ips/1.1.0/dependencies",

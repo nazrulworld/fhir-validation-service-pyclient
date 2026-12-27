@@ -16,6 +16,7 @@ from fvs_client._requests import (
     build_exclude,
     build_files,
     build_include,
+    build_list_packages,
     build_package_update,
     build_register,
     build_upload,
@@ -134,3 +135,13 @@ def test_json_bodies_serialise() -> None:
         "R4", "a#1.0.0", shareable=None, terminology=TerminologySettings(mode="none")
     )
     assert json.loads(json.dumps(spec.json)) == spec.json
+
+
+# --------------------------------------------------------------------------- 002 package admin
+
+
+def test_list_packages() -> None:
+    spec = build_list_packages()
+    assert (spec.method, spec.path, spec.is_admin) == ("GET", "/igs", False)
+    assert dict(spec.params) == {}
+    assert spec.accept == "application/json"

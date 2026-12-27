@@ -52,6 +52,8 @@ CONTRACT_EXPORTS = {
     "Problem",
     "PackageUser",
     "PackageSource",
+    "PackageList",
+    "PackageInfo",
     # errors
     "FVSError",
     "InputError",

@@ -30,6 +30,7 @@ from fvs_client._parsing import (
     parse_include,
     parse_liveness,
     parse_package_access,
+    parse_package_list,
     parse_readiness,
     validation_parser,
 )
@@ -41,6 +42,7 @@ from fvs_client._requests import (
     build_files,
     build_health,
     build_include,
+    build_list_packages,
     build_liveness,
     build_package_update,
     build_readiness,
@@ -63,6 +65,7 @@ from fvs_client.models import (
     PackageAccessResult,
     PackageDependencies,
     PackageFiles,
+    PackageList,
     RawResponse,
     ReadinessReport,
     ResultFormat,
@@ -934,6 +937,57 @@ class AsyncPackages:
         spec = build_files(name, version)
         return await self._send(
             spec, parse_files, raw=raw, timeout=timeout, extra_headers=extra_headers
+        )
+
+    @overload
+    async def list(
+        self,
+        *,
+        raw: Literal[False] = False,
+        timeout: float | httpx.Timeout | None = None,
+        extra_headers: Mapping[str, str] | None = None,
+        retries: int | None = None,
+    ) -> PackageList: ...
+    @overload
+    async def list(
+        self,
+        *,
+        raw: Literal[True],
+        timeout: float | httpx.Timeout | None = None,
+        extra_headers: Mapping[str, str] | None = None,
+        retries: int | None = None,
+    ) -> RawResponse: ...
+    async def list(
+        self,
+        *,
+        raw: bool = False,
+        timeout: float | httpx.Timeout | None = None,
+        extra_headers: Mapping[str, str] | None = None,
+        retries: int | None = None,
+    ) -> PackageList | RawResponse:
+        """List the stored IG packages the caller may see.
+
+        The caller's organisation's packages plus every shareable one (the system organisation
+        sees all), ordered by name, then version. Needs service 1.1.0 or later and an ADMIN key.
+
+        Args:
+            raw: Return the unparsed ``RawResponse``.
+            timeout: Per-call timeout; ``None`` uses the client's.
+            extra_headers: Extra headers for this call.
+            retries: Retries for this call (429/503, connection failures); default
+                ``max_retries``.
+
+        Returns:
+            ``PackageList`` (or ``RawResponse``).
+        """
+        spec = build_list_packages()
+        return await self._send(
+            spec,
+            parse_package_list,
+            raw=raw,
+            timeout=timeout,
+            extra_headers=extra_headers,
+            retries=retries,
         )
 
 

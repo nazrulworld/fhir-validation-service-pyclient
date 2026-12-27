@@ -1,0 +1,7 @@
+{
+  "packages": [
+    {"name": "hl7.fhir.uv.ips", "version": "1.1.0", "source": "downloaded", "size": 1048576, "owner": "acme", "shareable": true},
+    {"name": "my.ig", "version": "1.9.0", "source": "uploaded", "size": 2048, "owner": "acme", "shareable": false},
+    {"name": "my.ig", "version": "1.10.0", "source": "unknown", "size": 4096, "owner": "system", "shareable": true}
+  ]
+}

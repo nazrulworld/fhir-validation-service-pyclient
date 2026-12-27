@@ -13,7 +13,7 @@ import datetime as _dt
 import enum
 import json
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from typing import Any, TypeVar, cast, dataclass_transform
 
 from fvs_client.errors import InputError
@@ -40,6 +40,8 @@ __all__ = [
     "PackageAccessResult",
     "PackageDependencies",
     "PackageFiles",
+    "PackageInfo",
+    "PackageList",
     "PackageSource",
     "PackageUser",
     "Problem",
@@ -1003,17 +1005,6 @@ class PackageFiles(_ToDictMixin):
     raw: Mapping[str, Any]
 
 
-# --------------------------------------------------------------------------- health
-
-
-class AllowlistSource(enum.StrEnum):
-    """Where a FHIR version's terminology-server allowlist came from."""
-
-    REGISTRY = "registry"
-    STORED_REGISTRY = "stored-registry"
-    BUILT_IN = "built-in"
-
-
 class PackageSource(enum.StrEnum):
     """How a stored IG package got into the service (``packages.list()``, service 1.1)."""
 
@@ -1023,6 +1014,65 @@ class PackageSource(enum.StrEnum):
     """Uploaded as an archive."""
     UNKNOWN = "unknown"
     """Stored before the service recorded the origin."""
+
+
+@_model
+class PackageInfo(_ToDictMixin):
+    """One stored IG package version (an entry of ``packages.list()``).
+
+    Attributes:
+        name: Package id.
+        version: Exact package version.
+        source: How it got into the service (``PackageSource``, or ``str`` if unknown).
+        size: Size of the stored archive in bytes.
+        owner: Short name of the owning organisation.
+        shareable: Whether other organisations may use it.
+    """
+
+    name: str
+    version: str
+    source: PackageSource | str | None
+    size: int | None
+    owner: str | None
+    shareable: bool | None
+
+
+@_model
+class PackageList(_ToDictMixin):
+    """Result of ``packages.list()`` (``GET /igs``, service 1.1).
+
+    The stored packages the caller may see (its own organisation's plus every shareable one;
+    the system organisation sees all), in service order: by name, then version order. Iterate
+    over it or call ``len()`` like a list.
+
+    Attributes:
+        packages: The packages, in service order.
+        meta: Request id, rate-limit information, timing, attempts.
+        raw: The response body exactly as received.
+    """
+
+    packages: tuple[PackageInfo, ...]
+    meta: ResponseMeta
+    raw: Mapping[str, Any]
+
+    def __iter__(self) -> Iterator[PackageInfo]:
+        """Iterate over ``packages``."""
+        return iter(self.packages)
+
+    def __len__(self) -> int:
+        """Number of packages."""
+        return len(self.packages)
+
+
+# --------------------------------------------------------------------------- health
+
+
+class AllowlistSource(enum.StrEnum):
+    """Where a FHIR version's terminology-server allowlist came from."""
+
+    REGISTRY = "registry"
+    STORED_REGISTRY = "stored-registry"
+    BUILT_IN = "built-in"
 
 
 class ContextState(enum.StrEnum):

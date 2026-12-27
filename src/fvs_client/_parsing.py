@@ -29,6 +29,9 @@ from fvs_client.models import (
     PackageAccessResult,
     PackageDependencies,
     PackageFiles,
+    PackageInfo,
+    PackageList,
+    PackageSource,
     RateLimitInfo,
     RawResponse,
     ReadinessReport,
@@ -363,6 +366,32 @@ def parse_files(raw: RawResponse) -> PackageFiles:
         name=_opt_str(data.get("name")),
         version=_opt_str(data.get("version")),
         files=_strs(data.get("files")),
+        meta=raw.meta,
+        raw=data,
+    )
+
+
+def _package_info(value: Any) -> PackageInfo | None:
+    if not isinstance(value, dict):
+        return None
+    item: dict[str, Any] = value  # pyright: ignore[reportUnknownVariableType]
+    return PackageInfo(
+        name=str(item.get("name", "")),
+        version=str(item.get("version", "")),
+        source=coerce_enum(PackageSource, item.get("source")),
+        size=_opt_int(item.get("size")),
+        owner=_opt_str(item.get("owner")),
+        shareable=_opt_bool(item.get("shareable")),
+    )
+
+
+def parse_package_list(raw: RawResponse) -> PackageList:
+    """Parse an ``IgPackageList`` (``GET /igs``)."""
+    data = json_object(raw)
+    return PackageList(
+        packages=tuple(
+            p for p in (_package_info(x) for x in as_list(data.get("packages"))) if p is not None
+        ),
         meta=raw.meta,
         raw=data,
     )
