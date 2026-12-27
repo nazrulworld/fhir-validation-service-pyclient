@@ -146,7 +146,7 @@ def test_version_is_pep440() -> None:
 
 
 def test_supported_api() -> None:
-    assert fvs_client.SUPPORTED_API == "1.0"
+    assert fvs_client.SUPPORTED_API == "1.1"
 
 
 def test_package_admin_foundations() -> None:
