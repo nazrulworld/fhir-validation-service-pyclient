@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). While the version is 0.x,
 breaking changes can happen in any minor release and are marked **BREAKING**.
 
+## [0.2.1] - 2026-12-28
+
+Same code as 0.2.0, which was tagged but never reached PyPI: its release run was held up by
+queued macOS CI runners.
+
+### Changed
+
+- The release workflow tests on Ubuntu and Windows only. CI on `main` and on pull requests still
+  includes macOS ([#25](https://github.com/nazrulworld/fhir-validation-service-pyclient/pull/25)).
+
 ## [0.2.0] - 2026-12-28
 
 Adds support for FHIR Validation Service API **1.1** while keeping **1.0.x** supported
