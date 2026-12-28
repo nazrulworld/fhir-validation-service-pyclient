@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). While the version is 0.x,
 breaking changes can happen in any minor release and are marked **BREAKING**.
 
-## [Unreleased]
+## [0.2.0] - 2026-12-28
 
 Adds support for FHIR Validation Service API **1.1** while keeping **1.0.x** supported
 ([#22](https://github.com/nazrulworld/fhir-validation-service-pyclient/issues/22)).
