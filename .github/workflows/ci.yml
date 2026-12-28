@@ -33,6 +33,10 @@ jobs:
   test:
     name: test (py${{ matrix.python }}, ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    # GitHub's hosted macOS arm64 runners are often short on capacity and
+    # jobs time out before a runner picks them up. Report macOS failures
+    # without failing the workflow, so they cannot block a release.
+    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     strategy:
       fail-fast: false
       matrix:
