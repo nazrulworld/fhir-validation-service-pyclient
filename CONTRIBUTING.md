@@ -32,9 +32,11 @@ Integration tests need a running FHIR Validation Service; see
    (the release workflow publishes that section as the GitHub release notes).
 2. Tag the commit on `main`: `git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z`.
    The version comes from the tag (hatch-vcs); there is no version string to edit.
-3. `.github/workflows/release.yml` then runs the full CI and integration suites, builds and
+3. `.github/workflows/release.yml` then runs the CI and integration suites, builds and
    checks the sdist and wheel, publishes to TestPyPI, smoke-tests the install, publishes to PyPI
    with Trusted Publishing (OIDC, with attestations), and creates the GitHub release.
+   The release CI leaves out the macOS jobs, so wait for CI on `main` (macOS included) to pass
+   before tagging.
 
 One-time setup: register the `testpypi` and `pypi` environments as trusted publishers for this
 repository on test.pypi.org and pypi.org.
