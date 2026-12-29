@@ -1123,6 +1123,17 @@ class PackageProfiles(_ToDictMixin):
     meta: ResponseMeta
     raw: Mapping[str, Any]
 
+    def provides(self, url: str) -> bool:
+        """Whether the package has a StructureDefinition whose canonical URL is exactly ``url``.
+
+        A ``|version`` suffix on ``url`` is ignored (only the text before the first ``|`` is
+        compared), and so are the profiles' own versions. The comparison is case-sensitive,
+        with no normalisation. When :attr:`unreadable` is not empty the listing may be
+        incomplete, so a ``False`` may be wrong.
+        """
+        canonical = url.split("|", 1)[0]
+        return any(p.url == canonical for p in self.profiles)
+
     def __iter__(self) -> Iterator[PackageProfile]:
         """Iterate over ``profiles``."""
         return iter(self.profiles)

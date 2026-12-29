@@ -85,3 +85,13 @@ def test_us1_7_empty_version_is_rejected_locally(client: Client, mock_router: Mo
     with pytest.raises(InputError):
         client.packages.profiles("hl7.fhir.uv.ips", "")
     assert mock_router.requests == []
+
+
+# --------------------------------------------------------------------------- US2 provides()
+
+
+def test_us2_1_provides(client: Client, mock_router: MockRouter) -> None:
+    _ok(mock_router)
+    listing = client.packages.profiles("hl7.fhir.uv.ips", "1.1.0")
+    assert listing.provides(IPS + "Patient-uv-ips|1.1.0") is True
+    assert listing.provides("http://example.org/StructureDefinition/nope") is False
