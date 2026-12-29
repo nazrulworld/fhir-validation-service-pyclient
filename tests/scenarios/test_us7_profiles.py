@@ -2,11 +2,27 @@
 
 from __future__ import annotations
 
+import json
+from collections.abc import Callable
+from typing import Any
+
 import pytest
 
-from fvs_client import Client, InputError, PackageProfiles
-from tests.conftest import MockRouter
-from tests.fixtures import load
+from fvs_client import (
+    APIError,
+    AuthenticationError,
+    Client,
+    InputError,
+    NotFoundError,
+    PackageProfiles,
+    PermissionDeniedError,
+    ProblemType,
+    RawResponse,
+    ServerError,
+    ServiceUnavailableError,
+)
+from tests.conftest import ClientFactory, MockRouter
+from tests.fixtures import load, load_json
 
 PATH = "/igs/hl7.fhir.uv.ips/1.1.0/profiles"
 IPS = "http://hl7.org/fhir/uv/ips/StructureDefinition/"
@@ -95,3 +111,89 @@ def test_us2_1_provides(client: Client, mock_router: MockRouter) -> None:
     listing = client.packages.profiles("hl7.fhir.uv.ips", "1.1.0")
     assert listing.provides(IPS + "Patient-uv-ips|1.1.0") is True
     assert listing.provides("http://example.org/StructureDefinition/nope") is False
+
+
+# --------------------------------------------------------------------------- US3 errors
+
+
+def test_us3_1_package_not_found(client: Client, mock_router: MockRouter) -> None:
+    _problem(mock_router, PATH, 404, "package-not-found")
+    with pytest.raises(NotFoundError) as info:
+        client.packages.profiles("hl7.fhir.uv.ips", "1.1.0")
+    assert info.value.problem_type == ProblemType.PACKAGE_NOT_FOUND
+    assert info.value.problem is not None
+    assert info.value.problem.detail == "IG package no.such.ig#1.0.0 is not stored"
+
+
+def test_us3_2_service_older_than_1_2(client: Client, mock_router: MockRouter) -> None:
+    # FVS 1.1.0 has no such route: 404 not-found (checked against the 1.1.0 image).
+    _problem(mock_router, PATH, 404, "not-found")
+    with pytest.raises(NotFoundError) as info:
+        client.packages.profiles("hl7.fhir.uv.ips", "1.1.0")
+    assert info.value.problem_type == ProblemType.NOT_FOUND
+
+
+Call = Callable[[Client], Any]
+PROFILES: tuple[str, Call] = (PATH, lambda c: c.packages.profiles("hl7.fhir.uv.ips", "1.1.0"))
+DEPENDENCIES: tuple[str, Call] = (
+    "/igs/hl7.fhir.uv.ips/1.1.0/dependencies",
+    lambda c: c.packages.dependencies("hl7.fhir.uv.ips", "1.1.0"),
+)
+
+
+@pytest.mark.parametrize(("path", "call"), [PROFILES, DEPENDENCIES], ids=["profiles", "deps"])
+@pytest.mark.parametrize(
+    ("status", "name", "cls"),
+    [
+        (404, "package-not-found", NotFoundError),
+        (401, "unauthorized", AuthenticationError),
+        (403, "forbidden", PermissionDeniedError),
+        (500, "internal-error", ServerError),
+    ],
+)
+def test_us3_3_errors_match_dependencies(  # noqa: PLR0917 - parametrised
+    make_client: ClientFactory,
+    mock_router: MockRouter,
+    status: int,
+    name: str,
+    cls: type[APIError],
+    path: str,
+    call: Call,
+) -> None:
+    _problem(mock_router, path, status, name)
+    with pytest.raises(APIError) as info:
+        call(make_client(retries=0))
+    assert type(info.value) is cls
+
+
+def test_us3_4_unavailable_without_retries(
+    make_client: ClientFactory, mock_router: MockRouter
+) -> None:
+    _problem(mock_router, PATH, 503, "not-ready")
+    with pytest.raises(ServiceUnavailableError):
+        make_client(retries=0).packages.profiles("hl7.fhir.uv.ips", "1.1.0")
+    assert len(mock_router.requests) == 1
+
+
+def test_us3_5_unavailable_is_retried_like_other_reads(
+    make_client: ClientFactory, mock_router: MockRouter, sleeps: list[float]
+) -> None:
+    _problem(mock_router, PATH, 503, "not-ready")
+    _ok(mock_router)
+    result = make_client(retries=1).packages.profiles("hl7.fhir.uv.ips", "1.1.0")
+    assert len(result) == 3
+    assert result.meta.attempts == 2
+    assert len(sleeps) == 1
+
+
+# --------------------------------------------------------------------------- US4 raw mode
+
+
+def test_us4_1_raw(client: Client, mock_router: MockRouter) -> None:
+    _ok(mock_router)
+    raw = client.packages.profiles("hl7.fhir.uv.ips", "1.1.0", raw=True)
+    assert isinstance(raw, RawResponse)
+    assert not isinstance(raw, PackageProfiles)
+    assert raw.status_code == 200
+    assert json.loads(raw.content) == load_json("admin/profiles.json")
+    assert raw.json()["futureField"] == 1
