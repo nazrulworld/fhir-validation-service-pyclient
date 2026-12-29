@@ -1043,7 +1043,9 @@ class AsyncPackages:
         """File listing of a stored IG package.
 
         .. deprecated:: 0.1.0
-            The service deprecated this operation (it is not a conformance report).
+            The service deprecated this operation (it is not a conformance report). Use
+            :meth:`profiles` (service 1.2.0 or later) to find out which profiles a package
+            provides.
 
         Args:
             name: Package id.
@@ -1056,7 +1058,8 @@ class AsyncPackages:
             ``PackageFiles`` (or ``RawResponse``).
         """
         warnings.warn(
-            "packages.files() is deprecated by the FHIR Validation Service",
+            "packages.files() is deprecated by the FHIR Validation Service; "
+            "use packages.profiles() instead (service 1.2+)",
             DeprecationWarning,
             stacklevel=2,
         )

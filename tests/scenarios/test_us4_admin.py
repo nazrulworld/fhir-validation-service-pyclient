@@ -139,9 +139,10 @@ def test_admin_connect_error_never_retried(
 
 def test_files_is_deprecated(client: Client, mock_router: MockRouter) -> None:
     _ok(mock_router, "GET", "/igs/hl7.fhir.uv.ips/1.1.0/conformance", "admin/files.json")
-    with pytest.warns(DeprecationWarning, match="deprecated"):
+    with pytest.warns(DeprecationWarning, match="deprecated") as caught:
         files = client.packages.files("hl7.fhir.uv.ips", "1.1.0")
     assert files.files
+    assert "use packages.profiles() instead" in str(caught[0].message)
 
 
 def test_raw_mode_on_admin_ops(client: Client, mock_router: MockRouter) -> None:

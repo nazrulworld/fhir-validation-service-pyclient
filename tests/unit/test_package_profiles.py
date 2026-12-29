@@ -7,7 +7,9 @@ import dataclasses
 import pytest
 
 from fvs_client import PackageProfile, PackageProfiles
+from fvs_client._async.client import AsyncPackages
 from fvs_client._parsing import build_meta, build_raw, parse_profiles
+from fvs_client._sync.client import Packages
 from tests.fixtures import load
 
 IPS = "http://hl7.org/fhir/uv/ips/StructureDefinition/"
@@ -80,3 +82,12 @@ def test_models_are_immutable_and_compare_by_value() -> None:
         listing.profiles[0].url = "x"  # type: ignore[misc]
     assert _profile("http://e.org/P") == _profile("http://e.org/P")
     assert hash(_profile("http://e.org/P")) == hash(_profile("http://e.org/P"))
+
+
+@pytest.mark.parametrize(
+    "doc", [Packages.files.__doc__, AsyncPackages.files.__doc__], ids=["sync", "async"]
+)
+def test_files_docstring_names_the_replacement(doc: str | None) -> None:
+    doc = doc or ""
+    assert ":meth:`profiles`" in doc
+    assert "1.2.0" in doc
