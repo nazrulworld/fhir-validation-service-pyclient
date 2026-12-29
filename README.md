@@ -114,6 +114,8 @@ with Client("https://fvs.example.org", api_key="<ADMIN key>") as admin:
     admin.contexts.include("R4", IgRef(reg.name, reg.version))
     for pkg in admin.packages.list():  # service 1.1+
         print(pkg.name, pkg.version, pkg.source)
+    profiles = admin.packages.profiles(reg.name, reg.version)  # service 1.2+
+    print(profiles.provides("http://hl7.org/fhir/uv/ips/StructureDefinition/Patient-uv-ips"))
 ```
 
 Health checks need no key: `fvs.health.liveness()`, `fvs.health.readiness()`, `fvs.health.check()`.
@@ -134,7 +136,8 @@ error messages or logs.
 ## Compatibility and stability
 
 - Supported service API: **FHIR Validation Service 1.0.x, 1.1.x and 1.2.x** (`fvs_client.SUPPORTED_API`).
-  `packages.list()`, `packages.delete()` and `contexts.get()` need 1.1.0 or later.
+  `packages.list()`, `packages.delete()` and `contexts.get()` need 1.1.0 or later;
+  `packages.profiles()` needs 1.2.0 or later.
 - The SDK follows [Semantic Versioning](https://semver.org/). While it is **0.x**, breaking
   changes can happen in minor releases and are flagged **BREAKING** in the
   [changelog](CHANGELOG.md).

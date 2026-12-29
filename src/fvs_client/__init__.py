@@ -87,7 +87,8 @@ SUPPORTED_API = "1.2"
 """Newest FHIR Validation Service API version (major.minor) this release supports.
 
 Every operation also works with 1.0, except those marked "Needs service 1.1.0 or later"
-(``packages.list``, ``packages.delete`` and ``contexts.get``).
+(``packages.list``, ``packages.delete`` and ``contexts.get``) and "Needs service 1.2.0 or later"
+(``packages.profiles``).
 """
 
 __all__ = [

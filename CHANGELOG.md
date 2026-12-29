@@ -8,8 +8,24 @@ breaking changes can happen in any minor release and are marked **BREAKING**.
 
 ## [Unreleased]
 
+Adds support for FHIR Validation Service API **1.2** while keeping **1.0.x** and **1.1.x**
+supported.
+
+### Added
+
+- `packages.profiles(name, version)` (`GET /igs/{name}/{version}/profiles`): the
+  StructureDefinitions of a stored IG package, read from the resources rather than from file
+  names, as `PackageProfiles` (iterable, sized, with `unreadable`, `meta`, `raw`) of
+  `PackageProfile` (`url`, `version`, `name`, `type`, `kind`, `derivation`, `abstract`). A
+  VALIDATE key is enough.
+- `PackageProfiles.provides(url)`: an exact canonical-URL check that ignores a `|version` suffix.
+- `packages.profiles()` needs service 1.2.0 or later; older services raise `NotFoundError`
+  (`ProblemType.NOT_FOUND`).
+
 ### Changed
 
+- The `packages.files()` deprecation warning and docstring now name `packages.profiles()` as the
+  replacement.
 - Supported service API is now 1.0.x, 1.1.x and 1.2.x; `SUPPORTED_API` is `"1.2"` (was `"1.1"`).
 - The pinned service contract snapshot used by the contract tests is now 1.2.0; the integration
   tests also run against FVS 1.2.0.

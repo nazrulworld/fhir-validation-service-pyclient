@@ -189,7 +189,7 @@ class Client:
 
     @property
     def packages(self) -> Packages:
-        """IG package operations (``upload``, ``register``, ``update``, ``dependencies``)."""
+        """IG package operations (``upload``, ``register``, ``list``, ``profiles``, ...)."""
         return self._packages
 
     def close(self) -> None:
@@ -982,8 +982,8 @@ class Packages:
         file names. Use :meth:`PackageProfiles.provides` to check for one canonical URL. A
         VALIDATE key is enough; ``version`` must be exact (no ``latest`` or ``1.2.x``).
 
-        Needs FHIR Validation Service 1.2.0 or later; older services answer 404
-        (``NotFoundError`` with ``ProblemType.NOT_FOUND``).
+        Needs service 1.2.0 or later; older services answer 404 (``NotFoundError`` with
+        ``ProblemType.NOT_FOUND``).
 
         Args:
             name: Package id.
