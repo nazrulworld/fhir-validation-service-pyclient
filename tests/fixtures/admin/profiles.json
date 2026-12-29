@@ -1,0 +1,30 @@
+{
+  "name": "hl7.fhir.uv.ips",
+  "version": "1.1.0",
+  "profiles": [
+    {
+      "url": "http://hl7.org/fhir/uv/ips/StructureDefinition/Bundle-uv-ips",
+      "version": "1.1.0",
+      "name": "BundleUvIps",
+      "type": "Bundle",
+      "kind": "resource",
+      "derivation": "constraint",
+      "abstract": false
+    },
+    {
+      "url": "http://hl7.org/fhir/uv/ips/StructureDefinition/Patient-uv-ips",
+      "version": "1.1.0",
+      "name": "PatientUvIps",
+      "type": "Patient",
+      "kind": "resource",
+      "derivation": "constraint",
+      "abstract": false,
+      "futureItemField": "x"
+    },
+    {
+      "url": "http://hl7.org/fhir/uv/ips/StructureDefinition/abstract-thing"
+    }
+  ],
+  "unreadable": ["package/broken.json", "package/not-an-object.json"],
+  "futureField": 1
+}

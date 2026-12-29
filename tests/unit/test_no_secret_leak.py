@@ -37,6 +37,7 @@ OPERATIONS: list[tuple[str, str, Callable[[Client], Any]]] = [
     ("DELETE", "/igs/a.ig/1.0.0", lambda c: c.packages.delete("a.ig", "1.0.0")),
     ("GET", "/igs/a.ig/1.0.0/dependencies", lambda c: c.packages.dependencies("a.ig", "1.0.0")),
     ("GET", "/igs/a.ig/1.0.0/conformance", lambda c: c.packages.files("a.ig", "1.0.0")),
+    ("GET", "/igs/a.ig/1.0.0/profiles", lambda c: c.packages.profiles("a.ig", "1.0.0")),
     ("GET", "/health", lambda c: c.health.check()),
     ("GET", "/health/liveness", lambda c: c.health.liveness()),
     ("GET", "/health/readiness", lambda c: c.health.readiness()),

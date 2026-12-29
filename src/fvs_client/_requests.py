@@ -46,6 +46,7 @@ __all__ = [
     "build_list_packages",
     "build_liveness",
     "build_package_update",
+    "build_profiles",
     "build_readiness",
     "build_register",
     "build_upload",
@@ -305,6 +306,11 @@ def build_dependencies(name: str, version: str) -> RequestSpec:
 def build_files(name: str, version: str) -> RequestSpec:
     """``GET /igs/{name}/{version}/conformance`` (deprecated by the service)."""
     return RequestSpec(method="GET", path=_package_path(name, version, "/conformance"))
+
+
+def build_profiles(name: str, version: str) -> RequestSpec:
+    """``GET /igs/{name}/{version}/profiles`` (needs service 1.2)."""
+    return RequestSpec(method="GET", path=_package_path(name, version, "/profiles"))
 
 
 # --------------------------------------------------------------------------- health

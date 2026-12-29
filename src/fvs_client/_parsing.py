@@ -33,6 +33,8 @@ from fvs_client.models import (
     PackageFiles,
     PackageInfo,
     PackageList,
+    PackageProfile,
+    PackageProfiles,
     PackageSource,
     RateLimitInfo,
     RawResponse,
@@ -404,6 +406,36 @@ def parse_files(raw: RawResponse) -> PackageFiles:
         name=_opt_str(data.get("name")),
         version=_opt_str(data.get("version")),
         files=_strs(data.get("files")),
+        meta=raw.meta,
+        raw=data,
+    )
+
+
+def _package_profile(value: Any) -> PackageProfile | None:
+    if not isinstance(value, dict):
+        return None
+    item: dict[str, Any] = value  # pyright: ignore[reportUnknownVariableType]
+    return PackageProfile(
+        url=str(item.get("url", "")),
+        version=_opt_str(item.get("version")),
+        name=_opt_str(item.get("name")),
+        type=_opt_str(item.get("type")),
+        kind=_opt_str(item.get("kind")),
+        derivation=_opt_str(item.get("derivation")),
+        abstract=_opt_bool(item.get("abstract")),
+    )
+
+
+def parse_profiles(raw: RawResponse) -> PackageProfiles:
+    """Parse a ``PackageProfileList`` (``GET /igs/{name}/{version}/profiles``)."""
+    data = json_object(raw)
+    return PackageProfiles(
+        name=_opt_str(data.get("name")),
+        version=_opt_str(data.get("version")),
+        profiles=tuple(
+            p for p in (_package_profile(x) for x in as_list(data.get("profiles"))) if p is not None
+        ),
+        unreadable=_strs(data.get("unreadable")),
         meta=raw.meta,
         raw=data,
     )

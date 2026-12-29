@@ -54,6 +54,8 @@ CONTRACT_EXPORTS = {
     "PackageSource",
     "PackageList",
     "PackageInfo",
+    "PackageProfiles",
+    "PackageProfile",
     "ContextInfo",
     "ContextEntry",
     # errors
