@@ -20,6 +20,8 @@ from fvs_client import (
     PackageFiles,
     PackageInfo,
     PackageList,
+    PackageProfile,
+    PackageProfiles,
     PackageSource,
     ServerError,
     TerminologyMode,
@@ -38,6 +40,7 @@ from fvs_client._parsing import (
     parse_include,
     parse_package_access,
     parse_package_list,
+    parse_profiles,
 )
 from fvs_client.models import RawResponse
 from tests.fixtures import load, load_json
@@ -309,3 +312,100 @@ def test_parse_empty_ignores_any_body() -> None:
     parse_empty(build_raw(204, h, b"", build_meta(204, h, 0.0, 1)))
     parse_empty(_raw_json({"deleted": True}))
     parse_empty(_raw_json(["not", "an", "object"]))
+
+
+# --------------------------------------------------------------------------- 003 package profiles
+
+IPS = "http://hl7.org/fhir/uv/ips/StructureDefinition/"
+
+
+def test_profiles() -> None:
+    r = parse_profiles(_raw("admin/profiles.json"))
+    assert isinstance(r, PackageProfiles)
+    assert (r.name, r.version) == ("hl7.fhir.uv.ips", "1.1.0")
+    assert r.profiles == (
+        PackageProfile(
+            url=IPS + "Bundle-uv-ips",
+            version="1.1.0",
+            name="BundleUvIps",
+            type="Bundle",
+            kind="resource",
+            derivation="constraint",
+            abstract=False,
+        ),
+        PackageProfile(
+            url=IPS + "Patient-uv-ips",
+            version="1.1.0",
+            name="PatientUvIps",
+            type="Patient",
+            kind="resource",
+            derivation="constraint",
+            abstract=False,
+        ),
+        PackageProfile(
+            url=IPS + "abstract-thing",
+            version=None,
+            name=None,
+            type=None,
+            kind=None,
+            derivation=None,
+            abstract=None,
+        ),
+    )
+    assert r.unreadable == ("package/broken.json", "package/not-an-object.json")
+    assert r.meta.request_id == "r-1"
+
+
+def test_profiles_unknown_fields_stay_in_raw() -> None:
+    r = parse_profiles(_raw("admin/profiles.json"))
+    assert not hasattr(r, "futureField")
+    assert not hasattr(r.profiles[1], "futureItemField")
+    assert r.raw["futureField"] == 1
+    assert r.raw["profiles"][1]["futureItemField"] == "x"
+
+
+def test_profiles_lenient_items() -> None:
+    body = {
+        "profiles": [
+            {"name": "NoUrl"},
+            "not-an-object",
+            1,
+            None,
+            {"url": "http://e.org/P", "abstract": "yes", "kind": 5, "version": 2},
+        ],
+        "unreadable": ["a.json", 3],
+    }
+    r = parse_profiles(_raw_json(body))
+    assert len(r) == 2
+    no_url, odd = r.profiles
+    assert (no_url.url, no_url.name) == ("", "NoUrl")
+    assert odd.url == "http://e.org/P"
+    assert (odd.abstract, odd.kind, odd.version) == (None, None, None)
+    assert r.unreadable == ("a.json", "3")
+    assert (r.name, r.version) == (None, None)
+
+
+@pytest.mark.parametrize("body", [{}, {"profiles": "nope", "unreadable": None}])
+def test_profiles_missing_lists(body: Any) -> None:
+    r = parse_profiles(_raw_json(body))
+    assert (r.profiles, r.unreadable) == ((), ())
+    assert len(r) == 0
+
+
+def test_profiles_empty_fixture() -> None:
+    r = parse_profiles(_raw("admin/profiles_empty.json"))
+    assert (r.name, r.version, r.profiles, r.unreadable) == ("hl7.fhir.uv.ips", "1.1.0", (), ())
+
+
+def test_profiles_rejects_non_object_body() -> None:
+    with pytest.raises(ServerError):
+        parse_profiles(_raw_json([{"url": "http://e.org/P"}]))
+
+
+def test_profiles_iterates_and_to_dict() -> None:
+    r = parse_profiles(_raw("admin/profiles.json"))
+    assert list(r) == list(r.profiles)
+    d = r.to_dict()
+    assert d["profiles"][0]["url"] == IPS + "Bundle-uv-ips"
+    assert d["profiles"][2]["abstract"] is None
+    assert d["unreadable"] == ["package/broken.json", "package/not-an-object.json"]

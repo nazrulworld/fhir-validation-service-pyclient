@@ -32,6 +32,7 @@ from fvs_client._parsing import (
     parse_liveness,
     parse_package_access,
     parse_package_list,
+    parse_profiles,
     parse_readiness,
     validation_parser,
 )
@@ -48,6 +49,7 @@ from fvs_client._requests import (
     build_list_packages,
     build_liveness,
     build_package_update,
+    build_profiles,
     build_readiness,
     build_register,
     build_upload,
@@ -71,6 +73,7 @@ from fvs_client.models import (
     PackageDependencies,
     PackageFiles,
     PackageList,
+    PackageProfiles,
     RawResponse,
     ReadinessReport,
     ResultFormat,
@@ -942,6 +945,65 @@ class Packages:
         spec = build_dependencies(name, version)
         return self._send(
             spec, parse_dependencies, raw=raw, timeout=timeout, extra_headers=extra_headers
+        )
+
+    @overload
+    def profiles(
+        self,
+        name: str,
+        version: str,
+        *,
+        raw: Literal[False] = False,
+        timeout: float | httpx.Timeout | None = None,
+        extra_headers: Mapping[str, str] | None = None,
+    ) -> PackageProfiles: ...
+    @overload
+    def profiles(
+        self,
+        name: str,
+        version: str,
+        *,
+        raw: Literal[True],
+        timeout: float | httpx.Timeout | None = None,
+        extra_headers: Mapping[str, str] | None = None,
+    ) -> RawResponse: ...
+    def profiles(
+        self,
+        name: str,
+        version: str,
+        *,
+        raw: bool = False,
+        timeout: float | httpx.Timeout | None = None,
+        extra_headers: Mapping[str, str] | None = None,
+    ) -> PackageProfiles | RawResponse:
+        """Profiles (StructureDefinitions) of a stored IG package.
+
+        Lists the package's own StructureDefinitions, read from the resources rather than from
+        file names. Use :meth:`PackageProfiles.provides` to check for one canonical URL. A
+        VALIDATE key is enough; ``version`` must be exact (no ``latest`` or ``1.2.x``).
+
+        Needs FHIR Validation Service 1.2.0 or later; older services answer 404
+        (``NotFoundError`` with ``ProblemType.NOT_FOUND``).
+
+        Args:
+            name: Package id.
+            version: Package version.
+            raw: Return the unparsed ``RawResponse``.
+            timeout: Per-call timeout; ``None`` uses the client's.
+            extra_headers: Extra headers for this call.
+
+        Returns:
+            ``PackageProfiles`` (or ``RawResponse``).
+
+        Raises:
+            NotFoundError: The package is not stored, the caller may not read it, or the service
+                is older than 1.2.0.
+            AuthenticationError: Missing, invalid or expired key.
+            PermissionDeniedError: The key may not read packages.
+        """
+        spec = build_profiles(name, version)
+        return self._send(
+            spec, parse_profiles, raw=raw, timeout=timeout, extra_headers=extra_headers
         )
 
     @overload

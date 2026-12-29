@@ -122,6 +122,13 @@ CASES: list[tuple[str, str, str, str, Callable[[Client], Any]]] = [
         lambda c: c.packages.dependencies("hl7.fhir.uv.ips", "1.1.0"),
     ),
     (
+        "igPackageApiListProfiles",
+        "GET",
+        "/igs/hl7.fhir.uv.ips/1.1.0/profiles",
+        "admin/profiles.json",
+        lambda c: c.packages.profiles("hl7.fhir.uv.ips", "1.1.0"),
+    ),
+    (
         "igPackageApiGenerateConformanceReport",
         "GET",
         "/igs/hl7.fhir.uv.ips/1.1.0/conformance",

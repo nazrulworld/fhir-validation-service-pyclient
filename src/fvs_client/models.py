@@ -44,6 +44,8 @@ __all__ = [
     "PackageFiles",
     "PackageInfo",
     "PackageList",
+    "PackageProfile",
+    "PackageProfiles",
     "PackageSource",
     "PackageUser",
     "Problem",
@@ -1069,6 +1071,65 @@ class PackageFiles(_ToDictMixin):
     files: tuple[str, ...]
     meta: ResponseMeta
     raw: Mapping[str, Any]
+
+
+@_model
+class PackageProfile(_ToDictMixin):
+    """One StructureDefinition of a stored IG package (an entry of ``packages.profiles()``).
+
+    Values are copied from the resource; optional fields are ``None`` when it does not carry them.
+
+    Attributes:
+        url: Canonical URL (``StructureDefinition.url``); compare it exactly.
+        version: Business version of the StructureDefinition (not the package version).
+        name: Computer-friendly name.
+        type: Type constrained or defined, e.g. ``Patient`` or ``Extension``.
+        kind: ``primitive-type``, ``complex-type``, ``resource`` or ``logical`` (not enforced).
+        derivation: ``constraint`` or ``specialization`` (not enforced).
+        abstract: Whether the StructureDefinition is abstract.
+    """
+
+    url: str
+    version: str | None
+    name: str | None
+    type: str | None
+    kind: str | None
+    derivation: str | None
+    abstract: bool | None
+
+
+@_model
+class PackageProfiles(_ToDictMixin):
+    """Result of ``packages.profiles()`` (``GET /igs/{name}/{version}/profiles``, service 1.2).
+
+    The StructureDefinitions in the package's own conformance content, read from the resources
+    rather than from file names. Resources of its dependencies and examples are not listed.
+    Iterate over it or call ``len()`` like a list.
+
+    Attributes:
+        name: Package id.
+        version: Package version.
+        profiles: The StructureDefinitions, in service order (by ``url``, then ``version``).
+        unreadable: Files the service could not read as JSON, sorted. When not empty,
+            ``profiles`` may be incomplete.
+        meta: Request id, rate-limit information, timing, attempts.
+        raw: The response body exactly as received.
+    """
+
+    name: str | None
+    version: str | None
+    profiles: tuple[PackageProfile, ...]
+    unreadable: tuple[str, ...]
+    meta: ResponseMeta
+    raw: Mapping[str, Any]
+
+    def __iter__(self) -> Iterator[PackageProfile]:
+        """Iterate over ``profiles``."""
+        return iter(self.profiles)
+
+    def __len__(self) -> int:
+        """Number of profiles."""
+        return len(self.profiles)
 
 
 class PackageSource(enum.StrEnum):

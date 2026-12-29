@@ -20,6 +20,7 @@ from fvs_client._requests import (
     build_include,
     build_list_packages,
     build_package_update,
+    build_profiles,
     build_register,
     build_upload,
 )
@@ -190,3 +191,32 @@ def test_delete_package_encodes_segments(name: str, version: str, path: str) -> 
 def test_delete_package_rejects_locally(name: str, version: str) -> None:
     with pytest.raises(InputError):
         build_delete_package(name, version)
+
+
+# --------------------------------------------------------------------------- 003 package profiles
+
+
+def test_profiles() -> None:
+    spec = build_profiles("hl7.fhir.uv.ips", "1.1.0")
+    assert (spec.method, spec.path, spec.is_admin) == (
+        "GET",
+        "/igs/hl7.fhir.uv.ips/1.1.0/profiles",
+        False,
+    )
+    assert dict(spec.params) == {}
+    assert spec.json is None
+    assert spec.accept == build_dependencies("hl7.fhir.uv.ips", "1.1.0").accept
+
+
+@pytest.mark.parametrize(
+    ("name", "version"), [("a b", "1.0.0"), ("a.ig", "1.0/x"), ("a#b", "1.0.0+x"), ("a|b", "1")]
+)
+def test_profiles_encodes_segments_like_dependencies(name: str, version: str) -> None:
+    deps = build_dependencies(name, version).path
+    assert build_profiles(name, version).path == deps.removesuffix("/dependencies") + "/profiles"
+
+
+@pytest.mark.parametrize(("name", "version"), [("", "1.0.0"), ("a.ig", "")])
+def test_profiles_rejects_empty_name_or_version(name: str, version: str) -> None:
+    with pytest.raises(InputError):
+        build_profiles(name, version)
