@@ -13,7 +13,7 @@ import yaml
 from openapi_core import Config, OpenAPI
 from openapi_core.testing import MockRequest, MockResponse
 
-SNAPSHOT = Path(__file__).with_name("fvs-openapi-v1.1.0.yaml")
+SNAPSHOT = Path(__file__).with_name("fvs-openapi-v1.2.0.yaml")
 HOST = "http://localhost:8880"  # the contract's server URL
 
 

@@ -49,9 +49,14 @@ def _clean_up(admin: Client) -> None:
         admin.packages.delete(IG.name, str(IG.version))
 
 
+def _api(version: str) -> tuple[int, ...]:
+    """``"1.1"`` → ``(1, 1)``, so service API versions compare in order."""
+    return tuple(int(part) for part in version.split("."))
+
+
 @pytest.fixture
 def needs_1_1(it_service_api: str) -> None:
-    if it_service_api != "1.1":
+    if _api(it_service_api) < (1, 1):
         pytest.skip(f"needs FHIR Validation Service 1.1 (service API is {it_service_api})")
 
 

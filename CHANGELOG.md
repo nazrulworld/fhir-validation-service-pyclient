@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). While the version is 0.x,
 breaking changes can happen in any minor release and are marked **BREAKING**.
 
+## [Unreleased]
+
+### Changed
+
+- Supported service API is now 1.0.x, 1.1.x and 1.2.x; `SUPPORTED_API` is `"1.2"` (was `"1.1"`).
+- The pinned service contract snapshot used by the contract tests is now 1.2.0; the integration
+  tests also run against FVS 1.2.0.
+
 ## [0.2.0] - 2026-12-28
 
 Adds support for FHIR Validation Service API **1.1** while keeping **1.0.x** supported

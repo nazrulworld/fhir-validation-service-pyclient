@@ -19,7 +19,7 @@ jobs:
       fail-fast: false
       matrix:
         # Every service version this SDK supports (README, fvs_client.SUPPORTED_API).
-        fvs: ["1.0.0", "1.1.0"]
+        fvs: ["1.0.0", "1.1.0", "1.2.0"]
     env:
       FVS_TAG: ${{ matrix.fvs }}
     steps:

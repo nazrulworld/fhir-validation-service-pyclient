@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 from collections.abc import Iterator
 
+import httpx
 import pytest
 
 from fvs_client import Client, NotFoundError
@@ -40,7 +41,12 @@ def it_admin_client(it_base_url: str) -> Iterator[Client]:
 
 @pytest.fixture(scope="session")
 def it_service_api(it_base_url: str) -> str:
-    """``"1.0"`` or ``"1.1"``: from ``FVS_IT_SERVICE_API``, else probed with ``packages.list()``."""
+    """``"1.0"``, ``"1.1"`` or ``"1.2"``: from ``FVS_IT_SERVICE_API``, else probed.
+
+    The probe: ``packages.list()`` answers 404 on 1.0. On 1.1 ``GET /igs/{name}/{version}/profiles``
+    does not exist (404 ``not-found``); on 1.2 it does, so a package that is never stored answers
+    404 ``package-not-found``.
+    """
     declared = os.environ.get("FVS_IT_SERVICE_API")
     if declared:
         return declared
@@ -53,4 +59,11 @@ def it_service_api(it_base_url: str) -> str:
             admin.packages.list()
         except NotFoundError:
             return "1.0"
-    return "1.1"
+    # Plain httpx: the probe must not depend on the SDK operation it detects.
+    probe = httpx.get(
+        f"{it_base_url.rstrip('/')}/igs/fvs-client.probe/0.0.0/profiles",
+        headers={"Authorization": f"Bearer {key}"},
+        timeout=10,
+    )
+    has_route = probe.status_code == 404 and "/problems/package-not-found" in probe.text
+    return "1.2" if has_route else "1.1"

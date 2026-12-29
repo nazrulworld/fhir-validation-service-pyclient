@@ -133,7 +133,7 @@ error messages or logs.
 
 ## Compatibility and stability
 
-- Supported service API: **FHIR Validation Service 1.0.x and 1.1.x** (`fvs_client.SUPPORTED_API`).
+- Supported service API: **FHIR Validation Service 1.0.x, 1.1.x and 1.2.x** (`fvs_client.SUPPORTED_API`).
   `packages.list()`, `packages.delete()` and `contexts.get()` need 1.1.0 or later.
 - The SDK follows [Semantic Versioning](https://semver.org/). While it is **0.x**, breaking
   changes can happen in minor releases and are flagged **BREAKING** in the
