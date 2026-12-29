@@ -126,3 +126,54 @@ def test_too_old_service(it_admin_client: Client, it_service_api: str) -> None:
         with pytest.raises(BadRequestError) as info:
             call()
         assert info.value.problem_type == ProblemType.METHOD_NOT_ALLOWED
+
+
+# --------------------------------------------------------------------------- 003 package profiles
+
+
+@pytest.fixture
+def needs_1_2(it_service_api: str) -> None:
+    if _api(it_service_api) < (1, 2):
+        pytest.skip(f"needs FHIR Validation Service 1.2 (service API is {it_service_api})")
+
+
+@pytest.mark.usefixtures("needs_1_2")
+@pytest.mark.anyio
+async def test_profiles_round_trip(
+    it_admin_client: Client, it_client: Client, it_base_url: str
+) -> None:
+    validate_key = os.environ.get("FVS_IT_API_KEY")
+    if not validate_key:
+        pytest.skip("FVS_IT_API_KEY is not set")
+    admin = it_admin_client
+    _clean_up(admin)
+    register_with_retry(admin, IG)
+    try:
+        result = it_client.packages.profiles(IG.name, str(IG.version))  # a VALIDATE key is enough
+        assert (result.name, result.version) == (IG.name, str(IG.version))
+        assert len(result) > 0
+        assert result.unreadable == ()
+        assert all(p.url for p in result)
+        first = result.profiles[0].url
+        assert result.provides(first)
+        assert result.provides(first + "|x")
+        assert not result.provides(first + "/")
+        # Checked against FVS 1.2.0: IPA 1.0.0 lists 12 profiles, ipa-patient among them.
+        assert result.provides("http://hl7.org/fhir/uv/ipa/StructureDefinition/ipa-patient|1.0.0")
+
+        async with AsyncClient(it_base_url, api_key=validate_key) as client:
+            again = await client.packages.profiles(IG.name, str(IG.version))
+        assert (again.profiles, again.unreadable) == (result.profiles, result.unreadable)
+    finally:
+        _clean_up(admin)
+
+
+def test_profiles_package_not_stored(it_client: Client, it_service_api: str) -> None:
+    """1.2+: 404 package-not-found. Older services have no such route: 404 not-found."""
+    if not os.environ.get("FVS_IT_API_KEY"):
+        pytest.skip("FVS_IT_API_KEY is not set")
+    with pytest.raises(NotFoundError) as info:
+        it_client.packages.profiles("fvs-client.no-such-package", "0.0.0")
+    new_enough = _api(it_service_api) >= (1, 2)
+    expected = ProblemType.PACKAGE_NOT_FOUND if new_enough else ProblemType.NOT_FOUND
+    assert info.value.problem_type == expected
