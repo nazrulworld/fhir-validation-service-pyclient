@@ -11,7 +11,7 @@ with Client("http://127.0.0.1:8880", api_key="…") as fvs:
     print(result.valid, [i.message for i in result.errors])
 ```
 
-- **Supported service API:** FHIR Validation Service 1.0.x and 1.1.x (`fvs_client.SUPPORTED_API`);
+- **Supported service API:** FHIR Validation Service 1.0.x, 1.1.x and 1.2.x (`fvs_client.SUPPORTED_API`);
   `packages.list()`, `packages.delete()` and `contexts.get()` need 1.1.0 or later
 - **Python:** 3.11 or newer
 - **Runtime dependencies:** `httpx`, `anyio`
